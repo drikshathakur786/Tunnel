@@ -1,4 +1,5 @@
 import XCTest
+import SwiftData
 @testable import TunnelApp
 import TunnelKit
 
@@ -10,5 +11,35 @@ final class TunnelAppTests: XCTestCase {
     func testFormatterHandlesBoundaryValues() {
         XCTAssertEqual(TunnelFormatter.mmss(600), "10:00")
         XCTAssertEqual(TunnelFormatter.mmss(2700), "45:00")
+    }
+
+    @MainActor
+    func testSessionViewModelStartBlockAndEndPersistsToSwiftData() throws {
+        let container = try TunnelModelContainer.makeInMemoryForTesting()
+        let context = container.mainContext
+
+        let vm = TunnelSessionViewModel()
+        XCTAssertFalse(vm.canStartSession)
+
+        vm.selectedPlatform = .youtube
+        vm.declaredIntent = "SwiftData migration tutorial"
+        vm.durationPreset = .tenMinutes
+        XCTAssertTrue(vm.canStartSession)
+
+        vm.startSession(in: context)
+        XCTAssertTrue(vm.isBrowserPresented)
+        XCTAssertEqual(vm.remainingSeconds, 600)
+        XCTAssertEqual(vm.activeTargetURL?.host, "m.youtube.com")
+
+        vm.recordBlockedNavigation(reason: "Blocked YouTube Shorts")
+        XCTAssertEqual(vm.blockedCount, 1)
+
+        vm.endSession(in: context)
+        XCTAssertFalse(vm.isBrowserPresented)
+
+        let saved = try context.fetch(FetchDescriptor<TunnelSessionRecord>())
+        XCTAssertEqual(saved.count, 1)
+        XCTAssertEqual(saved.first?.driftWarningsCount, 1)
+        XCTAssertNotNil(saved.first?.endedAt)
     }
 }

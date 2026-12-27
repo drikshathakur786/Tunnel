@@ -22,7 +22,7 @@ struct RootTabView: View {
     private func tabContent(for tab: TunnelTab) -> some View {
         switch tab {
         case .focus:
-            FocusPlaceholderView()
+            IntentLauncherView()
         case .notes:
             NotesPlaceholderView()
         case .patterns:

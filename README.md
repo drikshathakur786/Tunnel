@@ -6,7 +6,7 @@ Tunnel is a native iOS app I'm currently building to stop mindless scrolling wit
 
 Instead of blocking YouTube, Instagram, Reddit, or X completely, Tunnel lets you open them with a clear intent (like watching a specific tutorial or checking DMs) inside a stripped-down view where algorithmic traps—Home feeds, Shorts, Reels, Explore, and Autoplay—are removed.
 
-> **Status:** Currently in active development. Core Xcode project, `TunnelKit` package, design tokens, and local persistence are set up; working on the WebKit feed-stripping browser next.
+> **Status:** Currently in active development. Intent launcher, WebKit feed-stripping rules, and live Tunnel browser HUD are working; AI drift verification and Apple extensions are up next.
 
 ## Stack
 

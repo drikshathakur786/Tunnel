@@ -50,4 +50,62 @@ final class TunnelKitTests: XCTestCase {
         XCTAssertNil(AppSecrets.value(forKey: "NON_EXISTENT_TUNNEL_KEY"))
         XCTAssertFalse(AppSecrets.isCloudConfigured)
     }
+
+    func testEntryURLRoutesDirectlyToIntentOrInbox() {
+        let ytURL = TunnelWebRules.entryURL(for: .youtube, intent: "Swift Concurrency actors")
+        XCTAssertEqual(ytURL.host, "m.youtube.com")
+        XCTAssertEqual(ytURL.path, "/results")
+        XCTAssertTrue(ytURL.absoluteString.contains("Swift%20Concurrency%20actors"))
+
+        let igURL = TunnelWebRules.entryURL(for: .instagram, intent: "Check DMs")
+        XCTAssertEqual(igURL.absoluteString, "https://www.instagram.com/direct/inbox/")
+    }
+
+    func testNavigationPolicyAllowsPurposefulPathsAndBlocksFeeds() {
+        XCTAssertEqual(
+            TunnelWebRules.evaluateNavigation(
+                url: URL(string: "https://m.youtube.com/watch?v=dQw4w9WgXcQ")!,
+                for: .youtube
+            ),
+            .allow
+        )
+        XCTAssertEqual(
+            TunnelWebRules.evaluateNavigation(
+                url: URL(string: "https://m.youtube.com/shorts/abc123")!,
+                for: .youtube
+            ),
+            .block(reason: "Blocked YouTube Shorts")
+        )
+        XCTAssertEqual(
+            TunnelWebRules.evaluateNavigation(
+                url: URL(string: "https://m.youtube.com/")!,
+                for: .youtube
+            ),
+            .block(reason: "Blocked YouTube Home Feed")
+        )
+        XCTAssertEqual(
+            TunnelWebRules.evaluateNavigation(
+                url: URL(string: "https://www.instagram.com/reels/xyz/")!,
+                for: .instagram
+            ),
+            .block(reason: "Blocked Instagram Reels")
+        )
+        XCTAssertEqual(
+            TunnelWebRules.evaluateNavigation(
+                url: URL(string: "https://www.instagram.com/direct/inbox/")!,
+                for: .instagram
+            ),
+            .allow
+        )
+    }
+
+    func testContentRuleListJSONIsValidArrayForAllPlatforms() throws {
+        for platform in TunnelPlatform.allCases {
+            let json = TunnelWebRules.contentRuleListJSON(for: platform)
+            let data = try XCTUnwrap(json.data(using: .utf8))
+            let decoded = try JSONSerialization.jsonObject(with: data) as? [[String: Any]]
+            XCTAssertNotNil(decoded)
+            XCTAssertFalse(decoded?.isEmpty ?? true)
+        }
+    }
 }

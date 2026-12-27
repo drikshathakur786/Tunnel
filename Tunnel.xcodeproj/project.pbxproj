@@ -16,7 +16,7 @@
 			isa = PBXContainerItemProxy;
 			containerPortal = AA0000000000000000000001 /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = AA0000000000000000000010 /* TunnelApp */;
+			remoteGlobalIDString = AA0000000000000000000010;
 			remoteInfo = TunnelApp;
 		};
 /* End PBXContainerItemProxy section */
