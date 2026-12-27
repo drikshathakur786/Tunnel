@@ -1,0 +1,4 @@
+// Base Xcode configuration for TunnelApp.
+// Safely includes gitignored Config/Secrets.xcconfig when present.
+
+#include? "Secrets.xcconfig"

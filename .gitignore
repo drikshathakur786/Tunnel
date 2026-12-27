@@ -1,0 +1,22 @@
+# macOS & Xcode
+.DS_Store
+*.xcuserstate
+xcuserdata/
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Swift Package Manager
+.swiftpm/
+.build/
+
+# Secrets (NEVER commit real API keys or URLs)
+Config/Secrets.xcconfig
+*.env
+
+# Python / Eval Caches
+__pycache__/
+*.pyc
+.pytest_cache/

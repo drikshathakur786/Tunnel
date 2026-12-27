@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>TUNNEL_APP_GROUP_ID</key>
+	<string>$(TUNNEL_APP_GROUP_ID)</string>
+	<key>TUNNEL_LLM_API_KEY</key>
+	<string>$(TUNNEL_LLM_API_KEY)</string>
+	<key>TUNNEL_SUPABASE_ANON_KEY</key>
+	<string>$(TUNNEL_SUPABASE_ANON_KEY)</string>
+	<key>TUNNEL_SUPABASE_URL</key>
+	<string>$(TUNNEL_SUPABASE_URL)</string>
+</dict>
+</plist>
