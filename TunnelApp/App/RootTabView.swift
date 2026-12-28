@@ -3,13 +3,14 @@ import TunnelKit
 
 struct RootTabView: View {
     @State private var selectedTab: TunnelTab = .focus
+    @StateObject private var authViewModel = TunnelAuthViewModel()
 
     var body: some View {
         ZStack(alignment: .bottom) {
             Group {
                 switch selectedTab {
                 case .focus:
-                    IntentLauncherView()
+                    IntentLauncherView(authViewModel: authViewModel)
                 case .notes:
                     NotesView()
                 case .patterns:
@@ -23,6 +24,12 @@ struct RootTabView: View {
                 .padding(.bottom, 6)
         }
         .background(TunnelTheme.canvas.ignoresSafeArea())
+        .sheet(isPresented: $authViewModel.isAuthPresented) {
+            AuthView(viewModel: authViewModel)
+        }
+        .sheet(isPresented: $authViewModel.isProfilePresented) {
+            ProfileView(viewModel: authViewModel)
+        }
     }
 
     private var floatingGlassTabBar: some View {

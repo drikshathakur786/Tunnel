@@ -97,4 +97,35 @@ final class TunnelAppTests: XCTestCase {
 
         vm.endSession(in: context)
     }
+
+    @MainActor
+    func testAuthViewModelSignUpAndSignOutUpdatesState() async {
+        let suite = "group.com.driksha.tunnel.appauthtest.\(UUID().uuidString)"
+        let keychainService = "com.driksha.tunnel.appauthtest.\(UUID().uuidString)"
+        defer {
+            UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+            TunnelKeychainStore.clearSession(service: keychainService)
+        }
+
+        let service = TunnelAuthService(
+            keychainService: keychainService,
+            defaultsSuiteName: suite,
+            cloudConfigProvider: { nil }
+        )
+        let authVM = TunnelAuthViewModel(authService: service)
+
+        authVM.switchMode(.signUp)
+        authVM.displayName = "Driksha Thakur"
+        authVM.email = "driksha@tunnel.app"
+        authVM.password = "signal123"
+        authVM.confirmPassword = "signal123"
+        await authVM.submit()
+
+        XCTAssertTrue(authVM.isSignedIn)
+        XCTAssertEqual(authVM.operatorInitials, "DT")
+        XCTAssertNil(authVM.errorMessage)
+
+        await authVM.signOut()
+        XCTAssertFalse(authVM.isSignedIn)
+    }
 }

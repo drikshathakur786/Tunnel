@@ -13,6 +13,7 @@ struct IntentLauncherView: View {
 
     @StateObject private var viewModel = TunnelSessionViewModel()
     @StateObject private var shieldManager = TunnelScreenTimeManager()
+    @ObservedObject var authViewModel: TunnelAuthViewModel
     @FocusState private var intentFieldFocused: Bool
     @State private var launchHapticTrigger = false
 
@@ -55,7 +56,15 @@ struct IntentLauncherView: View {
             }
         }
         .onAppear {
+            if !authViewModel.isSignedIn {
+                viewModel.durationPreset = authViewModel.defaultWindow
+            }
             processPendingHandoff()
+        }
+        .onChange(of: authViewModel.defaultWindow) { _, newWindow in
+            if !viewModel.isBrowserPresented {
+                viewModel.durationPreset = newWindow
+            }
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: launchHapticTrigger)
     }
@@ -75,10 +84,33 @@ struct IntentLauncherView: View {
 
             Spacer()
 
-            Text("TNL / 01")
-                .font(TunnelTypography.telemetryMeta)
-                .tracking(1.0)
-                .foregroundStyle(TunnelTheme.inkTertiary)
+            Button {
+                authViewModel.openAccountEntry()
+            } label: {
+                HStack(spacing: 6) {
+                    if authViewModel.isSignedIn {
+                        Circle()
+                            .fill(TunnelTheme.aligned)
+                            .frame(width: 6, height: 6)
+                        Text(authViewModel.operatorInitials)
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(TunnelTheme.inkPrimary)
+                    } else {
+                        Image(systemName: "person.crop.circle")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(TunnelTheme.inkSecondary)
+                        Text("SIGN IN")
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .tracking(0.8)
+                            .foregroundStyle(TunnelTheme.inkSecondary)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .tunnelHairlineCard(cornerRadius: 16, background: TunnelTheme.surface)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(authViewModel.isSignedIn ? "Open profile" : "Sign in or create account")
         }
     }
 

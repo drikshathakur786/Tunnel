@@ -182,4 +182,39 @@ final class TunnelKitTests: XCTestCase {
         XCTAssertEqual(parsed?.intent, "Swift Actors")
         XCTAssertEqual(parsed?.durationPreset, .tenMinutes)
     }
+
+    func testAuthServiceSignUpSignInUpdateAndSignOut() async throws {
+        let suite = "group.com.driksha.tunnel.authtest.\(UUID().uuidString)"
+        let keychainService = "com.driksha.tunnel.authtest.\(UUID().uuidString)"
+        defer {
+            UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+            TunnelKeychainStore.clearSession(service: keychainService)
+        }
+
+        let auth = TunnelAuthService(
+            keychainService: keychainService,
+            defaultsSuiteName: suite,
+            cloudConfigProvider: { nil }
+        )
+
+        let created = try await auth.signUp(
+            displayName: "Driksha Thakur",
+            email: "Driksha@Example.com",
+            password: "focus123",
+            confirmPassword: "focus123"
+        )
+        XCTAssertEqual(created.email, "driksha@example.com")
+        XCTAssertEqual(created.initials, "DT")
+        XCTAssertEqual(created.mode, .local)
+
+        let updated = try await auth.updateDisplayName("Driksha T.")
+        XCTAssertEqual(updated?.displayName, "Driksha T.")
+
+        await auth.signOut()
+        let cleared = await auth.currentSession()
+        XCTAssertNil(cleared)
+
+        let signedIn = try await auth.signIn(email: "driksha@example.com", password: "focus123")
+        XCTAssertEqual(signedIn.displayName, "Driksha T.")
+    }
 }
