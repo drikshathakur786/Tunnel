@@ -1,0 +1,24 @@
+/* Tunnel Safari Extension — Zero-flicker feed suppression */
+ytm-reel-shelf-renderer,
+ytd-reel-shelf-renderer,
+ytm-rich-grid-renderer,
+ytd-rich-grid-renderer,
+ytm-comments-entry-point-header-renderer,
+ytm-item-section-renderer[section-identifier="related-items"],
+#related,
+#comments,
+a[href^="/shorts"],
+a[href*="/reels"],
+a[href*="/explore"],
+[aria-label="Reels"],
+[aria-label="Explore"],
+a[href="/r/popular/"],
+a[href="/r/all/"],
+[data-testid="frontpage-sidebar"],
+shreddit-feed[feed-type="popular"],
+[data-testid="sidebarColumn"],
+[aria-label="Timeline: Explore"],
+a[href="/explore"] {
+  display: none !important;
+  visibility: hidden !important;
+}

@@ -9,6 +9,13 @@
 /* Begin PBXBuildFile section */
 		AA0000000000000000000101 /* TunnelKit in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000201 /* TunnelKit */; };
 		AA0000000000000000000102 /* TunnelKit in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000202 /* TunnelKit */; };
+		AA0000000000000000000103 /* TunnelKit in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000203 /* TunnelKit */; };
+		AA0000000000000000000104 /* TunnelKit in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000204 /* TunnelKit */; };
+		AA0000000000000000000105 /* TunnelKit in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000205 /* TunnelKit */; };
+		AA0000000000000000000110 /* TunnelLiveActivityExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000410 /* TunnelLiveActivityExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AA0000000000000000000111 /* TunnelSafariExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000411 /* TunnelSafariExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AA0000000000000000000112 /* TunnelShieldConfiguration.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000412 /* TunnelShieldConfiguration.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AA0000000000000000000113 /* TunnelShieldAction.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000413 /* TunnelShieldAction.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -19,12 +26,61 @@
 			remoteGlobalIDString = AA0000000000000000000010;
 			remoteInfo = TunnelApp;
 		};
+		AA0000000000000000000310 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AA0000000000000000000030;
+			remoteInfo = TunnelLiveActivityExtension;
+		};
+		AA0000000000000000000311 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AA0000000000000000000040;
+			remoteInfo = TunnelSafariExtension;
+		};
+		AA0000000000000000000312 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AA0000000000000000000050;
+			remoteInfo = TunnelShieldConfiguration;
+		};
+		AA0000000000000000000313 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AA0000000000000000000060;
+			remoteInfo = TunnelShieldAction;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		AA0000000000000000000E01 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				AA0000000000000000000110 /* TunnelLiveActivityExtension.appex in Embed Foundation Extensions */,
+				AA0000000000000000000111 /* TunnelSafariExtension.appex in Embed Foundation Extensions */,
+				AA0000000000000000000112 /* TunnelShieldConfiguration.appex in Embed Foundation Extensions */,
+				AA0000000000000000000113 /* TunnelShieldAction.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		AA0000000000000000000401 /* TunnelApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TunnelApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000402 /* TunnelTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TunnelTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000403 /* Tunnel.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Tunnel.xcconfig; path = Config/Tunnel.xcconfig; sourceTree = "<group>"; };
+		AA0000000000000000000410 /* TunnelLiveActivityExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TunnelLiveActivityExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA0000000000000000000411 /* TunnelSafariExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TunnelSafariExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA0000000000000000000412 /* TunnelShieldConfiguration.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TunnelShieldConfiguration.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA0000000000000000000413 /* TunnelShieldAction.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TunnelShieldAction.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -32,8 +88,41 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Resources/Info.plist,
+				Resources/TunnelApp.entitlements,
 			);
 			target = AA0000000000000000000010 /* TunnelApp */;
+		};
+		AA0000000000000000000510 /* Exceptions for "TunnelLiveActivityExtension" folder in "TunnelLiveActivityExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+				TunnelLiveActivityExtension.entitlements,
+			);
+			target = AA0000000000000000000030 /* TunnelLiveActivityExtension */;
+		};
+		AA0000000000000000000511 /* Exceptions for "TunnelSafariExtension" folder in "TunnelSafariExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+				TunnelSafariExtension.entitlements,
+			);
+			target = AA0000000000000000000040 /* TunnelSafariExtension */;
+		};
+		AA0000000000000000000512 /* Exceptions for "TunnelShieldConfiguration" folder in "TunnelShieldConfiguration" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+				TunnelShieldConfiguration.entitlements,
+			);
+			target = AA0000000000000000000050 /* TunnelShieldConfiguration */;
+		};
+		AA0000000000000000000513 /* Exceptions for "TunnelShieldAction" folder in "TunnelShieldAction" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+				TunnelShieldAction.entitlements,
+			);
+			target = AA0000000000000000000060 /* TunnelShieldAction */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -49,6 +138,38 @@
 		AA0000000000000000000602 /* TunnelTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = TunnelTests;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000610 /* TunnelLiveActivityExtension */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				AA0000000000000000000510 /* Exceptions for "TunnelLiveActivityExtension" folder in "TunnelLiveActivityExtension" target */,
+			);
+			path = TunnelLiveActivityExtension;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000611 /* TunnelSafariExtension */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				AA0000000000000000000511 /* Exceptions for "TunnelSafariExtension" folder in "TunnelSafariExtension" target */,
+			);
+			path = TunnelSafariExtension;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000612 /* TunnelShieldConfiguration */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				AA0000000000000000000512 /* Exceptions for "TunnelShieldConfiguration" folder in "TunnelShieldConfiguration" target */,
+			);
+			path = TunnelShieldConfiguration;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000613 /* TunnelShieldAction */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				AA0000000000000000000513 /* Exceptions for "TunnelShieldAction" folder in "TunnelShieldAction" target */,
+			);
+			path = TunnelShieldAction;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -70,6 +191,37 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AA0000000000000000000703 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000000000000000000103 /* TunnelKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000704 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000000000000000000104 /* TunnelKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000705 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000706 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000000000000000000105 /* TunnelKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -79,6 +231,10 @@
 				AA0000000000000000000403 /* Tunnel.xcconfig */,
 				AA0000000000000000000601 /* TunnelApp */,
 				AA0000000000000000000602 /* TunnelTests */,
+				AA0000000000000000000610 /* TunnelLiveActivityExtension */,
+				AA0000000000000000000611 /* TunnelSafariExtension */,
+				AA0000000000000000000612 /* TunnelShieldConfiguration */,
+				AA0000000000000000000613 /* TunnelShieldAction */,
 				AA0000000000000000000802 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -88,6 +244,10 @@
 			children = (
 				AA0000000000000000000401 /* TunnelApp.app */,
 				AA0000000000000000000402 /* TunnelTests.xctest */,
+				AA0000000000000000000410 /* TunnelLiveActivityExtension.appex */,
+				AA0000000000000000000411 /* TunnelSafariExtension.appex */,
+				AA0000000000000000000412 /* TunnelShieldConfiguration.appex */,
+				AA0000000000000000000413 /* TunnelShieldAction.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -102,10 +262,15 @@
 				AA0000000000000000000A01 /* Sources */,
 				AA0000000000000000000701 /* Frameworks */,
 				AA0000000000000000000B01 /* Resources */,
+				AA0000000000000000000E01 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				AA0000000000000000000C10 /* PBXTargetDependency */,
+				AA0000000000000000000C11 /* PBXTargetDependency */,
+				AA0000000000000000000C12 /* PBXTargetDependency */,
+				AA0000000000000000000C13 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				AA0000000000000000000601 /* TunnelApp */,
@@ -142,6 +307,95 @@
 			productReference = AA0000000000000000000402 /* TunnelTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		AA0000000000000000000030 /* TunnelLiveActivityExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA0000000000000000000904 /* Build configuration list for PBXNativeTarget "TunnelLiveActivityExtension" */;
+			buildPhases = (
+				AA0000000000000000000A03 /* Sources */,
+				AA0000000000000000000703 /* Frameworks */,
+				AA0000000000000000000B03 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				AA0000000000000000000610 /* TunnelLiveActivityExtension */,
+			);
+			name = TunnelLiveActivityExtension;
+			packageProductDependencies = (
+				AA0000000000000000000203 /* TunnelKit */,
+			);
+			productName = TunnelLiveActivityExtension;
+			productReference = AA0000000000000000000410 /* TunnelLiveActivityExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		AA0000000000000000000040 /* TunnelSafariExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA0000000000000000000905 /* Build configuration list for PBXNativeTarget "TunnelSafariExtension" */;
+			buildPhases = (
+				AA0000000000000000000A04 /* Sources */,
+				AA0000000000000000000704 /* Frameworks */,
+				AA0000000000000000000B04 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				AA0000000000000000000611 /* TunnelSafariExtension */,
+			);
+			name = TunnelSafariExtension;
+			packageProductDependencies = (
+				AA0000000000000000000204 /* TunnelKit */,
+			);
+			productName = TunnelSafariExtension;
+			productReference = AA0000000000000000000411 /* TunnelSafariExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		AA0000000000000000000050 /* TunnelShieldConfiguration */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA0000000000000000000906 /* Build configuration list for PBXNativeTarget "TunnelShieldConfiguration" */;
+			buildPhases = (
+				AA0000000000000000000A05 /* Sources */,
+				AA0000000000000000000705 /* Frameworks */,
+				AA0000000000000000000B05 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				AA0000000000000000000612 /* TunnelShieldConfiguration */,
+			);
+			name = TunnelShieldConfiguration;
+			productName = TunnelShieldConfiguration;
+			productReference = AA0000000000000000000412 /* TunnelShieldConfiguration.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		AA0000000000000000000060 /* TunnelShieldAction */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA0000000000000000000907 /* Build configuration list for PBXNativeTarget "TunnelShieldAction" */;
+			buildPhases = (
+				AA0000000000000000000A06 /* Sources */,
+				AA0000000000000000000706 /* Frameworks */,
+				AA0000000000000000000B06 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				AA0000000000000000000613 /* TunnelShieldAction */,
+			);
+			name = TunnelShieldAction;
+			packageProductDependencies = (
+				AA0000000000000000000205 /* TunnelKit */,
+			);
+			productName = TunnelShieldAction;
+			productReference = AA0000000000000000000413 /* TunnelShieldAction.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -158,6 +412,18 @@
 					AA0000000000000000000020 = {
 						CreatedOnToolsVersion = 26.0;
 						TestTargetID = AA0000000000000000000010;
+					};
+					AA0000000000000000000030 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					AA0000000000000000000040 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					AA0000000000000000000050 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					AA0000000000000000000060 = {
+						CreatedOnToolsVersion = 26.0;
 					};
 				};
 			};
@@ -180,6 +446,10 @@
 			targets = (
 				AA0000000000000000000010 /* TunnelApp */,
 				AA0000000000000000000020 /* TunnelTests */,
+				AA0000000000000000000030 /* TunnelLiveActivityExtension */,
+				AA0000000000000000000040 /* TunnelSafariExtension */,
+				AA0000000000000000000050 /* TunnelShieldConfiguration */,
+				AA0000000000000000000060 /* TunnelShieldAction */,
 			);
 		};
 /* End PBXProject section */
@@ -193,6 +463,34 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		AA0000000000000000000B02 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000B03 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000B04 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000B05 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000B06 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -216,6 +514,34 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AA0000000000000000000A03 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000A04 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000A05 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000A06 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -223,6 +549,26 @@
 			isa = PBXTargetDependency;
 			target = AA0000000000000000000010 /* TunnelApp */;
 			targetProxy = AA0000000000000000000301 /* PBXContainerItemProxy */;
+		};
+		AA0000000000000000000C10 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AA0000000000000000000030 /* TunnelLiveActivityExtension */;
+			targetProxy = AA0000000000000000000310 /* PBXContainerItemProxy */;
+		};
+		AA0000000000000000000C11 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AA0000000000000000000040 /* TunnelSafariExtension */;
+			targetProxy = AA0000000000000000000311 /* PBXContainerItemProxy */;
+		};
+		AA0000000000000000000C12 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AA0000000000000000000050 /* TunnelShieldConfiguration */;
+			targetProxy = AA0000000000000000000312 /* PBXContainerItemProxy */;
+		};
+		AA0000000000000000000C13 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AA0000000000000000000060 /* TunnelShieldAction */;
+			targetProxy = AA0000000000000000000313 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -268,6 +614,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = TunnelApp/Resources/TunnelApp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = SKNTNTMS42;
@@ -294,6 +641,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = TunnelApp/Resources/TunnelApp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = SKNTNTMS42;
@@ -345,6 +693,200 @@
 			};
 			name = Release;
 		};
+		AA0000000000000000000940 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = TunnelLiveActivityExtension/TunnelLiveActivityExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = SKNTNTMS42;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TunnelLiveActivityExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = TunnelLiveActivity;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.driksha.tunnel.liveactivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AA0000000000000000000941 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = TunnelLiveActivityExtension/TunnelLiveActivityExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = SKNTNTMS42;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TunnelLiveActivityExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = TunnelLiveActivity;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.driksha.tunnel.liveactivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		AA0000000000000000000950 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = TunnelSafariExtension/TunnelSafariExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = SKNTNTMS42;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TunnelSafariExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Tunnel Safari Filter";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.driksha.tunnel.safari;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AA0000000000000000000951 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = TunnelSafariExtension/TunnelSafariExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = SKNTNTMS42;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TunnelSafariExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Tunnel Safari Filter";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.driksha.tunnel.safari;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		AA0000000000000000000960 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = TunnelShieldConfiguration/TunnelShieldConfiguration.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = SKNTNTMS42;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TunnelShieldConfiguration/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = TunnelShieldConfiguration;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.driksha.tunnel.shieldconfig;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AA0000000000000000000961 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = TunnelShieldConfiguration/TunnelShieldConfiguration.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = SKNTNTMS42;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TunnelShieldConfiguration/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = TunnelShieldConfiguration;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.driksha.tunnel.shieldconfig;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		AA0000000000000000000970 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = TunnelShieldAction/TunnelShieldAction.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = SKNTNTMS42;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TunnelShieldAction/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = TunnelShieldAction;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.driksha.tunnel.shieldaction;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AA0000000000000000000971 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = TunnelShieldAction/TunnelShieldAction.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = SKNTNTMS42;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TunnelShieldAction/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = TunnelShieldAction;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.driksha.tunnel.shieldaction;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -375,6 +917,42 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		AA0000000000000000000904 /* Build configuration list for PBXNativeTarget "TunnelLiveActivityExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA0000000000000000000940 /* Debug */,
+				AA0000000000000000000941 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA0000000000000000000905 /* Build configuration list for PBXNativeTarget "TunnelSafariExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA0000000000000000000950 /* Debug */,
+				AA0000000000000000000951 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA0000000000000000000906 /* Build configuration list for PBXNativeTarget "TunnelShieldConfiguration" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA0000000000000000000960 /* Debug */,
+				AA0000000000000000000961 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA0000000000000000000907 /* Build configuration list for PBXNativeTarget "TunnelShieldAction" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA0000000000000000000970 /* Debug */,
+				AA0000000000000000000971 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -390,6 +968,18 @@
 			productName = TunnelKit;
 		};
 		AA0000000000000000000202 /* TunnelKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TunnelKit;
+		};
+		AA0000000000000000000203 /* TunnelKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TunnelKit;
+		};
+		AA0000000000000000000204 /* TunnelKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TunnelKit;
+		};
+		AA0000000000000000000205 /* TunnelKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = TunnelKit;
 		};

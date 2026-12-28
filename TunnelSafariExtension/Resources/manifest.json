@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Tunnel — Feed Stripper",
+  "description": "Keep the signal. Cut Shorts, Reels, Explore, and algorithmic home feeds in mobile Safari.",
+  "version": "1.0",
+  "permissions": ["activeTab"],
+  "host_permissions": [
+    "*://*.youtube.com/*",
+    "*://*.instagram.com/*",
+    "*://*.reddit.com/*",
+    "*://x.com/*",
+    "*://twitter.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.youtube.com/*",
+        "*://*.instagram.com/*",
+        "*://*.reddit.com/*",
+        "*://x.com/*",
+        "*://twitter.com/*"
+      ],
+      "css": ["styles.css"],
+      "js": ["TunnelDOMStripper.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

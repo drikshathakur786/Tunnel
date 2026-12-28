@@ -29,6 +29,10 @@ public enum AppSecrets {
         value(forKey: "TUNNEL_LLM_API_KEY")
     }
 
+    public static var appGroupID: String {
+        value(forKey: "TUNNEL_APP_GROUP_ID") ?? "group.com.driksha.tunnel"
+    }
+
     public static var isCloudConfigured: Bool {
         supabaseURL != nil && supabaseAnonKey != nil
     }

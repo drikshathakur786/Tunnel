@@ -158,4 +158,28 @@ final class TunnelKitTests: XCTestCase {
         let cards = TranscriptNotesService.decodeFlashcards(from: payload.flashcardsJSON)
         XCTAssertEqual(cards.count, 2)
     }
+
+    func testSharedStateHandoffRoundTripAndDeepLinkParsing() {
+        let suite = "group.com.driksha.tunnel.test.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let req = TunnelHandoffRequest(
+            platformRawValue: "reddit",
+            intent: "WKWebView cache",
+            durationMinutes: 45,
+            source: "shortcut"
+        )
+        TunnelSharedState.saveHandoff(req, defaults: defaults)
+        let consumed = TunnelSharedState.consumeHandoff(defaults: defaults)
+        XCTAssertEqual(consumed, req)
+        XCTAssertNil(TunnelSharedState.consumeHandoff(defaults: defaults))
+
+        let parsed = TunnelSharedState.parseDeepLink(
+            URL(string: "tunnel://open?platform=youtube&intent=Swift%20Actors&duration=10")!
+        )
+        XCTAssertEqual(parsed?.platform, .youtube)
+        XCTAssertEqual(parsed?.intent, "Swift Actors")
+        XCTAssertEqual(parsed?.durationPreset, .tenMinutes)
+    }
 }

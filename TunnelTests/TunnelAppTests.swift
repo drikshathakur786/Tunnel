@@ -75,4 +75,26 @@ final class TunnelAppTests: XCTestCase {
 
         vm.endSession(in: context)
     }
+
+    @MainActor
+    func testApplyHandoffLaunchesRequestedPlatformAndIntent() throws {
+        let container = try TunnelModelContainer.makeInMemoryForTesting()
+        let context = container.mainContext
+
+        let vm = TunnelSessionViewModel(classifier: IntentClassifierService(apiKeyProvider: { nil }))
+        let request = TunnelHandoffRequest(
+            platformRawValue: "reddit",
+            intent: "SwiftData schema migration",
+            durationMinutes: 45,
+            source: "app_intent"
+        )
+        vm.applyHandoff(request, in: context)
+
+        XCTAssertEqual(vm.selectedPlatform, .reddit)
+        XCTAssertEqual(vm.durationPreset, .fortyFiveMinutes)
+        XCTAssertEqual(vm.declaredIntent, "SwiftData schema migration")
+        XCTAssertTrue(vm.isBrowserPresented)
+
+        vm.endSession(in: context)
+    }
 }

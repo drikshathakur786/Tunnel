@@ -84,7 +84,24 @@ final class TunnelSessionViewModel: ObservableObject {
         lastAlignedContentURL = ""
         isBrowserPresented = true
 
+        TunnelLiveActivityCoordinator.shared.start(
+            platformName: selectedPlatform.displayName,
+            declaredIntent: trimmedIntent,
+            durationSeconds: durationPreset.seconds,
+            currentHost: currentPageHost
+        )
+        syncSharedSessionSnapshot(isActive: true)
+
         startCountdown(in: modelContext)
+    }
+
+    func applyHandoff(_ request: TunnelHandoffRequest, in modelContext: ModelContext) {
+        selectedPlatform = request.platform
+        durationPreset = request.durationPreset
+        if !request.intent.isEmpty {
+            declaredIntent = request.intent
+            startSession(in: modelContext)
+        }
     }
 
     func recordBlockedNavigation(
@@ -105,6 +122,7 @@ final class TunnelSessionViewModel: ObservableObject {
             : explanation
         alignmentBadge = .drifted
         activeSession?.driftWarningsCount = blockedCount
+        syncLiveActivityAndSharedState()
 
         clearBannerTask?.cancel()
         clearBannerTask = Task { [weak self] in
@@ -117,6 +135,7 @@ final class TunnelSessionViewModel: ObservableObject {
     func dismissBlockedOverlay() {
         activeBlockedOverlayReason = nil
         alignmentBadge = .aligned
+        syncLiveActivityAndSharedState()
     }
 
     func updatePageTelemetry(urlString: String, title: String) {
@@ -163,6 +182,7 @@ final class TunnelSessionViewModel: ObservableObject {
                 self.lastAlignedContentTitle = cleanTitle
                 self.lastAlignedContentURL = urlString
             }
+            self.syncLiveActivityAndSharedState()
         }
     }
 
@@ -210,11 +230,45 @@ final class TunnelSessionViewModel: ObservableObject {
             }
         }
 
+        TunnelLiveActivityCoordinator.shared.end(blockedCount: blockedCount, currentHost: currentPageHost)
+        TunnelSharedState.clearActiveSession()
+
         isBrowserPresented = false
         activeBlockedOverlayReason = nil
         activeSession = nil
         activeTargetURL = nil
         sessionStartDate = nil
+    }
+
+    private func syncLiveActivityAndSharedState() {
+        let stateToken: String
+        switch alignmentBadge {
+        case .aligned: stateToken = "aligned"
+        case .checking: stateToken = "checking"
+        case .drifted: stateToken = "drifted"
+        }
+
+        TunnelLiveActivityCoordinator.shared.update(
+            remainingSeconds: remainingSeconds,
+            blockedCount: blockedCount,
+            alignmentState: stateToken,
+            currentHost: currentPageHost
+        )
+        syncSharedSessionSnapshot(isActive: activeSession != nil)
+    }
+
+    private func syncSharedSessionSnapshot(isActive: Bool) {
+        let start = sessionStartDate ?? Date()
+        let planned = activeSession?.plannedDurationSeconds ?? durationPreset.seconds
+        let snapshot = TunnelActiveSessionSnapshot(
+            platformRawValue: selectedPlatform.rawValue,
+            declaredIntent: trimmedIntent,
+            startedAt: start,
+            targetEndDate: start.addingTimeInterval(TimeInterval(planned)),
+            blockedCount: blockedCount,
+            isActive: isActive
+        )
+        TunnelSharedState.saveActiveSession(snapshot)
     }
 
     private func startCountdown(in modelContext: ModelContext) {

@@ -1,13 +1,18 @@
 import SwiftData
 import SwiftUI
 import TunnelKit
+#if canImport(FamilyControls)
+import FamilyControls
+#endif
 
 struct IntentLauncherView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \TunnelSessionRecord.startedAt, order: .reverse)
     private var sessions: [TunnelSessionRecord]
 
     @StateObject private var viewModel = TunnelSessionViewModel()
+    @StateObject private var shieldManager = TunnelScreenTimeManager()
     @FocusState private var intentFieldFocused: Bool
     @State private var launchHapticTrigger = false
 
@@ -26,6 +31,7 @@ struct IntentLauncherView: View {
                 domainPickerSection
                 intentInputSection
                 durationAndLaunchSection
+                systemShieldSection
 
                 if !sessions.isEmpty {
                     recentSessionsSection
@@ -38,6 +44,18 @@ struct IntentLauncherView: View {
         .background(TunnelTheme.canvas.ignoresSafeArea())
         .fullScreenCover(isPresented: $viewModel.isBrowserPresented) {
             TunnelBrowserView(viewModel: viewModel)
+        }
+        .modifier(FamilyPickerSheetModifier(shieldManager: shieldManager))
+        .onReceive(NotificationCenter.default.publisher(for: .tunnelHandoffRequested)) { _ in
+            processPendingHandoff()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                processPendingHandoff()
+            }
+        }
+        .onAppear {
+            processPendingHandoff()
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: launchHapticTrigger)
     }
@@ -267,6 +285,71 @@ struct IntentLauncherView: View {
         }
     }
 
+    // MARK: - 04 Native Screen Time Shield
+    private var systemShieldSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                HStack(spacing: 7) {
+                    Circle()
+                        .fill(shieldManager.shieldedCount > 0 ? TunnelTheme.aligned : TunnelTheme.inkTertiary.opacity(0.45))
+                        .frame(width: 6, height: 6)
+
+                    Text("SYSTEM SHIELD")
+                        .font(TunnelTypography.telemetryMeta)
+                        .tracking(1.0)
+                        .foregroundStyle(TunnelTheme.inkTertiary)
+                }
+
+                Spacer()
+
+                Text(shieldManager.shieldedCount > 0 ? "\(shieldManager.shieldedCount) APPS LOCKED" : "NOT ARMED")
+                    .font(TunnelTypography.telemetryMeta)
+                    .monospacedDigit()
+                    .foregroundStyle(shieldManager.shieldedCount > 0 ? TunnelTheme.aligned : TunnelTheme.inkTertiary)
+            }
+
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Lock native social apps")
+                        .font(TunnelTypography.bodyMedium)
+                        .foregroundStyle(TunnelTheme.inkPrimary)
+                    Text("Redirects YouTube & Instagram to Tunnel Mode.")
+                        .font(.caption)
+                        .foregroundStyle(TunnelTheme.inkSecondary)
+                }
+
+                Spacer(minLength: 8)
+
+                Button {
+                    Task {
+                        await shieldManager.requestAuthorizationAndPresentPicker()
+                    }
+                } label: {
+                    Text(shieldManager.shieldedCount > 0 ? "Edit" : "Shield Apps")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(TunnelTheme.inkPrimary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(TunnelTheme.surface)
+                        .clipShape(Capsule())
+                        .overlay(
+                            Capsule()
+                                .stroke(TunnelTheme.hairline, lineWidth: TunnelTheme.hairlineWidth)
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(14)
+            .tunnelHairlineCard()
+
+            if let note = shieldManager.statusNote {
+                Text(note)
+                    .font(.caption2)
+                    .foregroundStyle(TunnelTheme.inkSecondary)
+            }
+        }
+    }
+
     // MARK: - Recent Sessions (Stitch Layout)
     private var recentSessionsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -318,5 +401,31 @@ struct IntentLauncherView: View {
         intentFieldFocused = false
         launchHapticTrigger.toggle()
         viewModel.startSession(in: modelContext)
+    }
+
+    private func processPendingHandoff() {
+        guard let request = TunnelSharedState.consumeHandoff() else { return }
+        viewModel.applyHandoff(request, in: modelContext)
+    }
+}
+
+private struct FamilyPickerSheetModifier: ViewModifier {
+    @ObservedObject var shieldManager: TunnelScreenTimeManager
+
+    func body(content: Content) -> some View {
+        #if canImport(FamilyControls)
+        content
+            .familyActivityPicker(
+                isPresented: $shieldManager.isPickerPresented,
+                selection: $shieldManager.activitySelection
+            )
+            .onChange(of: shieldManager.isPickerPresented) { _, isPresented in
+                if !isPresented {
+                    shieldManager.applyShieldSelection()
+                }
+            }
+        #else
+        content
+        #endif
     }
 }
