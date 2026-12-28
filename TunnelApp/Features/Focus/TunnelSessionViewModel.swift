@@ -40,6 +40,12 @@ final class TunnelSessionViewModel: ObservableObject {
     private var lastAlignedContentTitle: String = ""
     private var lastAlignedContentURL: String = ""
 
+    private let classifier: IntentClassifierService
+
+    init(classifier: IntentClassifierService = .shared) {
+        self.classifier = classifier
+    }
+
     var trimmedIntent: String {
         declaredIntent.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -139,8 +145,9 @@ final class TunnelSessionViewModel: ObservableObject {
             pageTitle: cleanTitle
         )
 
+        let classifier = self.classifier
         classificationTask = Task { [weak self] in
-            let result = await IntentClassifierService.shared.classify(request)
+            let result = await classifier.classify(request)
             guard let self, !Task.isCancelled else { return }
 
             if !result.isAligned && result.confidence >= 0.65 {

@@ -48,13 +48,15 @@ public actor IntentClassifierService {
     public static let shared = IntentClassifierService()
 
     private let urlSession: URLSession
+    private let apiKeyProvider: @Sendable () -> String?
     private var cache: [String: IntentClassificationResult] = [:]
 
-    private init() {
+    public init(apiKeyProvider: (@Sendable () -> String?)? = nil) {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 6
         config.timeoutIntervalForResource = 10
         self.urlSession = URLSession(configuration: config)
+        self.apiKeyProvider = apiKeyProvider ?? { AppSecrets.llmAPIKey }
     }
 
     /// Returns true only when the user is viewing actual content (watch page, article, post)
@@ -89,7 +91,7 @@ public actor IntentClassifierService {
 
         let start = CFAbsoluteTimeGetCurrent()
 
-        if let apiKey = AppSecrets.llmAPIKey {
+        if let apiKey = apiKeyProvider() {
             if let remote = try? await classifyWithLLM(request: request, apiKey: apiKey) {
                 let elapsed = (CFAbsoluteTimeGetCurrent() - start) * 1000.0
                 let stamped = IntentClassificationResult(
@@ -124,6 +126,7 @@ public actor IntentClassifierService {
         let systemPrompt = """
         You are Tunnel's intent-alignment classifier. Decide if the user's current webpage/video matches their declared focus intent.
         Respond strictly with JSON matching: {"isAligned": boolean, "confidence": number, "category": string, "shortReason": string}.
+        Allow direct topic matches and closely related technical subtopics or tutorials in the same learning domain as isAligned: true.
         Flag entertainment, clickbait, gaming, memes, vlogs, sports highlights, or unrelated homonyms as isAligned: false.
         """
         let userPrompt = """
@@ -138,7 +141,7 @@ public actor IntentClassifierService {
         } else if apiKey.hasPrefix("gsk_") {
             return try await callOpenAICompatible(
                 endpoint: URL(string: "https://api.groq.com/openai/v1/chat/completions")!,
-                model: "llama-3.1-8b-instant",
+                model: "openai/gpt-oss-20b",
                 systemPrompt: systemPrompt,
                 userPrompt: userPrompt,
                 apiKey: apiKey,
@@ -210,7 +213,7 @@ public actor IntentClassifierService {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
 
-        let payload: [String: Any] = [
+        var payload: [String: Any] = [
             "model": model,
             "temperature": 0.1,
             "response_format": ["type": "json_object"],
@@ -219,6 +222,9 @@ public actor IntentClassifierService {
                 ["role": "user", "content": userPrompt]
             ]
         ]
+        if provider == "groq" {
+            payload["reasoning_effort"] = "low"
+        }
         req.httpBody = try JSONSerialization.data(withJSONObject: payload)
 
         let (data, response) = try await urlSession.data(for: req)

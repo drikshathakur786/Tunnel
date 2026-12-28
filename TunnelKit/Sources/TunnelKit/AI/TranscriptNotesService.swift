@@ -189,18 +189,21 @@ public actor TranscriptNotesService {
             let endpoint = apiKey.hasPrefix("gsk_")
                 ? URL(string: "https://api.groq.com/openai/v1/chat/completions")!
                 : URL(string: "https://api.openai.com/v1/chat/completions")!
-            let model = apiKey.hasPrefix("gsk_") ? "llama-3.1-8b-instant" : "gpt-4o-mini"
+            let model = apiKey.hasPrefix("gsk_") ? "openai/gpt-oss-20b" : "gpt-4o-mini"
 
             var req = URLRequest(url: endpoint)
             req.httpMethod = "POST"
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-            let body: [String: Any] = [
+            var body: [String: Any] = [
                 "model": model,
                 "temperature": 0.2,
                 "response_format": ["type": "json_object"],
                 "messages": [["role": "user", "content": prompt]]
             ]
+            if apiKey.hasPrefix("gsk_") {
+                body["reasoning_effort"] = "low"
+            }
             req.httpBody = try JSONSerialization.data(withJSONObject: body)
             let (data, _) = try await urlSession.data(for: req)
 

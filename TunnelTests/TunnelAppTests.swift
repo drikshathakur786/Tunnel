@@ -53,7 +53,8 @@ final class TunnelAppTests: XCTestCase {
         let container = try TunnelModelContainer.makeInMemoryForTesting()
         let context = container.mainContext
 
-        let vm = TunnelSessionViewModel()
+        let offlineClassifier = IntentClassifierService(apiKeyProvider: { nil })
+        let vm = TunnelSessionViewModel(classifier: offlineClassifier)
         vm.selectedPlatform = .youtube
         vm.declaredIntent = "Python FastAPI backend"
         vm.startSession(in: context)
@@ -63,7 +64,9 @@ final class TunnelAppTests: XCTestCase {
             title: "Giant Python Snake Eats Crocodile Documentary"
         )
 
-        try await Task.sleep(nanoseconds: 250_000_000)
+        for _ in 0..<20 where vm.alignmentBadge == .checking {
+            try await Task.sleep(nanoseconds: 25_000_000)
+        }
 
         XCTAssertEqual(vm.alignmentBadge, .drifted)
         XCTAssertEqual(vm.blockedCount, 1)

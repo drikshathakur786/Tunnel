@@ -15,9 +15,11 @@ import argparse
 import json
 import math
 import os
+import ssl
 import subprocess
 import tempfile
 import time
+import urllib.error
 import urllib.request
 
 
@@ -103,15 +105,48 @@ print(String(data: encoded, encoding: .utf8)!)
             os.unlink(tmp_path)
 
 
+def build_ssl_context():
+    """Uses certifi or macOS system root CA bundle so Python.org installers verify TLS cleanly."""
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        pass
+
+    for candidate in ("/etc/ssl/cert.pem", "/private/etc/ssl/cert.pem"):
+        if os.path.exists(candidate):
+            return ssl.create_default_context(cafile=candidate)
+
+    return ssl.create_default_context()
+
+
+def urlopen_with_retry(req, ssl_ctx, timeout=15):
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout, context=ssl_ctx) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as err:
+            if err.code == 429 and attempt < 3:
+                retry_after = float(err.headers.get("Retry-After", 3.0))
+                time.sleep(min(retry_after, 12.0))
+                continue
+            body_text = err.read().decode("utf-8", errors="replace")
+            raise RuntimeError(f"HTTP {err.code}: {body_text}") from err
+
+
 def run_live_llm_eval(cases, api_key):
+    ssl_ctx = build_ssl_context()
     results = []
-    for item in cases:
+    total = len(cases)
+
+    for idx, item in enumerate(cases, start=1):
         prompt = (
             "Respond strictly with JSON {\"isAligned\": boolean, \"shortReason\": string}.\n"
             f"Declared Intent: {item['intent']}\n"
             f"Page Title: {item['title']}\n"
             f"Channel: {item['channel']}\n"
-            "Block entertainment, memes, sports, vlogs, and unrelated homonyms."
+            "Allow direct matches and closely related technical/study subtopics in the same domain; "
+            "block entertainment, memes, sports, vlogs, and unrelated homonyms."
         )
         start = time.perf_counter()
 
@@ -121,31 +156,62 @@ def run_live_llm_eval(cases, api_key):
                 "contents": [{"parts": [{"text": prompt}]}],
                 "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
             }).encode("utf-8")
-            req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                raw = json.loads(resp.read().decode("utf-8"))
-                parsed = json.loads(raw["candidates"][0]["content"]["parts"][0]["text"])
+            req = urllib.request.Request(
+                url,
+                data=body,
+                headers={"Content-Type": "application/json", "User-Agent": "TunnelEval/1.0"},
+            )
+            raw = urlopen_with_retry(req, ssl_ctx)
+            parsed = json.loads(raw["candidates"][0]["content"]["parts"][0]["text"])
         else:
             endpoint = (
                 "https://api.groq.com/openai/v1/chat/completions"
                 if api_key.startswith("gsk_")
                 else "https://api.openai.com/v1/chat/completions"
             )
-            model = "llama-3.1-8b-instant" if api_key.startswith("gsk_") else "gpt-4o-mini"
-            body = json.dumps({
+            model = "openai/gpt-oss-20b" if api_key.startswith("gsk_") else "gpt-4o-mini"
+            payload = {
                 "model": model,
                 "temperature": 0.1,
                 "response_format": {"type": "json_object"},
                 "messages": [{"role": "user", "content": prompt}],
-            }).encode("utf-8")
+            }
+            if api_key.startswith("gsk_"):
+                payload["reasoning_effort"] = "low"
+
             req = urllib.request.Request(
                 endpoint,
-                data=body,
-                headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+                data=json.dumps(payload).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {api_key}",
+                    "User-Agent": "TunnelEval/1.0",
+                },
             )
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                raw = json.loads(resp.read().decode("utf-8"))
-                parsed = json.loads(raw["choices"][0]["message"]["content"])
+            try:
+                raw = urlopen_with_retry(req, ssl_ctx)
+            except RuntimeError as err:
+                if "json_validate_failed" not in str(err):
+                    raise
+                payload.pop("response_format", None)
+                fallback_req = urllib.request.Request(
+                    endpoint,
+                    data=json.dumps(payload).encode("utf-8"),
+                    headers={
+                        "Content-Type": "application/json",
+                        "Authorization": f"Bearer {api_key}",
+                        "User-Agent": "TunnelEval/1.0",
+                    },
+                )
+                raw = urlopen_with_retry(fallback_req, ssl_ctx)
+
+            content = raw["choices"][0]["message"]["content"]
+            try:
+                parsed = json.loads(content)
+            except json.JSONDecodeError:
+                start_idx = content.find("{")
+                end_idx = content.rfind("}")
+                parsed = json.loads(content[start_idx : end_idx + 1])
 
         elapsed = (time.perf_counter() - start) * 1000.0
         results.append({
@@ -155,6 +221,12 @@ def run_live_llm_eval(cases, api_key):
             "latency_ms": elapsed,
             "reason": parsed.get("shortReason", ""),
         })
+        if idx % 20 == 0 or idx == total:
+            print(f"  Evaluated {idx}/{total}...", flush=True)
+
+        if api_key.startswith("gsk_"):
+            time.sleep(0.35)
+
     return results
 
 
@@ -208,10 +280,13 @@ def print_report(results, cases_by_id, mode_label):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--live-key", default="", help="Optional Gemini/Groq/OpenAI API key for live LLM evaluation")
+    parser.add_argument("--limit", type=int, default=0, help="Evaluate only first N cases")
     args = parser.parse_args()
 
     with open(DATASET_PATH, "r", encoding="utf-8") as f:
         cases = json.load(f)
+    if args.limit > 0:
+        cases = cases[:args.limit]
     cases_by_id = {c["id"]: c for c in cases}
 
     if args.live_key:
