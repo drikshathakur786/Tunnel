@@ -31,8 +31,13 @@ final class TunnelAppTests: XCTestCase {
         XCTAssertEqual(vm.remainingSeconds, 600)
         XCTAssertEqual(vm.activeTargetURL?.host, "m.youtube.com")
 
-        vm.recordBlockedNavigation(reason: "Blocked YouTube Shorts")
+        vm.recordBlockedNavigation(reason: "Blocked YouTube Shorts", blockedPath: "m.youtube.com/shorts")
         XCTAssertEqual(vm.blockedCount, 1)
+        XCTAssertEqual(vm.activeBlockedOverlayReason, "Blocked YouTube Shorts")
+        XCTAssertEqual(vm.blockedURLPath, "m.youtube.com/shorts")
+
+        vm.dismissBlockedOverlay()
+        XCTAssertNil(vm.activeBlockedOverlayReason)
 
         vm.endSession(in: context)
         XCTAssertFalse(vm.isBrowserPresented)

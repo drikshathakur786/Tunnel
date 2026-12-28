@@ -10,7 +10,7 @@ struct TunnelBrowserControls {
 struct TunnelWebView: UIViewRepresentable {
     let initialURL: URL
     let platform: TunnelPlatform
-    let onBlockedNavigation: (String) -> Void
+    let onBlockedNavigation: (_ reason: String, _ path: String) -> Void
     let onPageTelemetry: (_ urlString: String, _ title: String) -> Void
     let onControlsReady: (TunnelBrowserControls) -> Void
 
@@ -40,7 +40,6 @@ struct TunnelWebView: UIViewRepresentable {
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
         webView.allowsBackForwardNavigationGestures = true
-        webView.customUserAgent = nil
 
         let identifier = "tunnel.rules.\(platform.rawValue)"
         let ruleJSON = TunnelWebRules.contentRuleListJSON(for: platform)
@@ -83,12 +82,12 @@ struct TunnelWebView: UIViewRepresentable {
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         var platform: TunnelPlatform
-        let onBlockedNavigation: (String) -> Void
+        let onBlockedNavigation: (_ reason: String, _ path: String) -> Void
         let onPageTelemetry: (_ urlString: String, _ title: String) -> Void
 
         init(
             platform: TunnelPlatform,
-            onBlockedNavigation: @escaping (String) -> Void,
+            onBlockedNavigation: @escaping (_ reason: String, _ path: String) -> Void,
             onPageTelemetry: @escaping (_ urlString: String, _ title: String) -> Void
         ) {
             self.platform = platform
@@ -111,8 +110,9 @@ struct TunnelWebView: UIViewRepresentable {
             case .allow:
                 decisionHandler(.allow)
             case .block(let reason):
+                let path = "\(url.host ?? "")\(url.path)"
                 DispatchQueue.main.async {
-                    self.onBlockedNavigation(reason)
+                    self.onBlockedNavigation(reason, path)
                 }
                 decisionHandler(.cancel)
             }
@@ -138,8 +138,9 @@ struct TunnelWebView: UIViewRepresentable {
 
             if type == "blocked_spa_route" {
                 let reason = payload["reason"] as? String ?? "Blocked distraction route"
+                let path = URL(string: urlString).map { "\($0.host ?? "")\($0.path)" } ?? urlString
                 DispatchQueue.main.async {
-                    self.onBlockedNavigation(reason)
+                    self.onBlockedNavigation(reason, path)
                 }
             } else if type == "page_changed" {
                 DispatchQueue.main.async {

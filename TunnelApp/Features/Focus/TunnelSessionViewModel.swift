@@ -14,6 +14,8 @@ final class TunnelSessionViewModel: ObservableObject {
     @Published private(set) var remainingSeconds: Int = 0
     @Published private(set) var blockedCount: Int = 0
     @Published private(set) var lastBlockedReason: String?
+    @Published var activeBlockedOverlayReason: String?
+    @Published private(set) var blockedURLPath: String = ""
     @Published private(set) var currentPageTitle: String = ""
     @Published private(set) var currentPageHost: String = ""
     @Published var isBrowserPresented: Bool = false
@@ -47,6 +49,8 @@ final class TunnelSessionViewModel: ObservableObject {
         remainingSeconds = durationPreset.seconds
         blockedCount = 0
         lastBlockedReason = nil
+        activeBlockedOverlayReason = nil
+        blockedURLPath = ""
         currentPageTitle = selectedPlatform.displayName
         currentPageHost = targetURL.host ?? selectedPlatform.displayName
         sessionStartDate = Date()
@@ -55,9 +59,13 @@ final class TunnelSessionViewModel: ObservableObject {
         startCountdown(in: modelContext)
     }
 
-    func recordBlockedNavigation(reason: String) {
+    func recordBlockedNavigation(reason: String, blockedPath: String = "") {
         blockedCount += 1
         lastBlockedReason = reason
+        activeBlockedOverlayReason = reason
+        if !blockedPath.isEmpty {
+            blockedURLPath = blockedPath
+        }
         activeSession?.driftWarningsCount = blockedCount
 
         clearBannerTask?.cancel()
@@ -66,6 +74,10 @@ final class TunnelSessionViewModel: ObservableObject {
             guard !Task.isCancelled else { return }
             self?.lastBlockedReason = nil
         }
+    }
+
+    func dismissBlockedOverlay() {
+        activeBlockedOverlayReason = nil
     }
 
     func updatePageTelemetry(urlString: String, title: String) {
@@ -93,6 +105,7 @@ final class TunnelSessionViewModel: ObservableObject {
         }
 
         isBrowserPresented = false
+        activeBlockedOverlayReason = nil
         activeSession = nil
         activeTargetURL = nil
         sessionStartDate = nil

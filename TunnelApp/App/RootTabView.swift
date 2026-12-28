@@ -5,29 +5,52 @@ struct RootTabView: View {
     @State private var selectedTab: TunnelTab = .focus
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            ForEach(TunnelTab.allCases) { tab in
-                tabContent(for: tab)
-                    .tabItem {
-                        Label(tab.rawValue, systemImage: tab.systemImage)
-                    }
-                    .tag(tab)
+        ZStack(alignment: .bottom) {
+            Group {
+                switch selectedTab {
+                case .focus:
+                    IntentLauncherView()
+                case .notes:
+                    NotesView()
+                case .patterns:
+                    PatternsView()
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            floatingGlassTabBar
+                .padding(.horizontal, 20)
+                .padding(.bottom, 6)
         }
-        .tint(TunnelTheme.signal)
         .background(TunnelTheme.canvas.ignoresSafeArea())
     }
 
-    @ViewBuilder
-    private func tabContent(for tab: TunnelTab) -> some View {
-        switch tab {
-        case .focus:
-            IntentLauncherView()
-        case .notes:
-            NotesPlaceholderView()
-        case .patterns:
-            PatternsPlaceholderView()
+    private var floatingGlassTabBar: some View {
+        HStack(spacing: 4) {
+            ForEach(TunnelTab.allCases) { tab in
+                let isSelected = selectedTab == tab
+                Button {
+                    withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
+                        selectedTab = tab
+                    }
+                } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: tab.systemImage)
+                            .font(.system(size: 15, weight: isSelected ? .semibold : .regular))
+                        Text(tab.rawValue)
+                            .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
+                    }
+                    .foregroundStyle(isSelected ? TunnelTheme.canvas : TunnelTheme.inkSecondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(isSelected ? TunnelTheme.inkPrimary : Color.clear)
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
         }
+        .padding(5)
+        .tunnelGlass(cornerRadius: 28)
     }
 }
 

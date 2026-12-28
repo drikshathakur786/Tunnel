@@ -1,7 +1,6 @@
 import SwiftData
 import SwiftUI
 import TunnelKit
-import UIKit
 
 struct TunnelBrowserView: View {
     @Environment(\.modelContext) private var modelContext
@@ -23,9 +22,9 @@ struct TunnelBrowserView: View {
                     TunnelWebView(
                         initialURL: url,
                         platform: viewModel.selectedPlatform,
-                        onBlockedNavigation: { reason in
+                        onBlockedNavigation: { reason, path in
                             hapticBlockTrigger.toggle()
-                            viewModel.recordBlockedNavigation(reason: reason)
+                            viewModel.recordBlockedNavigation(reason: reason, blockedPath: path)
                         },
                         onPageTelemetry: { urlString, title in
                             viewModel.updatePageTelemetry(urlString: urlString, title: title)
@@ -37,59 +36,77 @@ struct TunnelBrowserView: View {
             }
             .background(TunnelTheme.canvas.ignoresSafeArea())
 
-            VStack(spacing: 10) {
-                if let blockedReason = viewModel.lastBlockedReason {
-                    blockedNoticeBanner(reason: blockedReason)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
+            // Floating iOS 26 Liquid Glass HUD
+            floatingTunnelHUD
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
 
-                floatingTunnelHUD
+            // Drift / Algorithmic Feed Intercept Overlay (Figma #3 x Stitch #3 Hybrid)
+            if let blockedReason = viewModel.activeBlockedOverlayReason {
+                driftInterceptOverlay(reason: blockedReason)
+                    .transition(.opacity.combined(with: .scale(scale: 0.97)))
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 14)
         }
-        .animation(.spring(response: 0.3, dampingFraction: 0.88), value: viewModel.lastBlockedReason)
+        .animation(.spring(response: 0.28, dampingFraction: 0.88), value: viewModel.activeBlockedOverlayReason)
         .sensoryFeedback(.warning, trigger: hapticBlockTrigger)
         .sensoryFeedback(.impact(weight: .medium), trigger: hapticEndTrigger)
     }
 
+    // MARK: - Top Telemetry Bar (Stitch #2 Style)
     private var topStatusBar: some View {
         HStack(spacing: 10) {
             Button {
                 controls.goBack()
             } label: {
-                Image(systemName: "chevron.left")
+                Image(systemName: "arrow.left")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(TunnelTheme.inkSecondary)
-                    .frame(width: 28, height: 28)
+                    .frame(width: 30, height: 30)
+                    .tunnelHairlineCard(cornerRadius: 15, background: TunnelTheme.surfaceRecessed)
             }
             .accessibilityLabel("Navigate back")
 
             VStack(alignment: .leading, spacing: 1) {
-                Text(viewModel.currentPageHost.uppercased())
-                    .font(TunnelTypography.telemetryMeta)
-                    .tracking(0.8)
-                    .foregroundStyle(TunnelTheme.inkTertiary)
+                HStack(spacing: 6) {
+                    Text(viewModel.currentPageHost.uppercased())
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .tracking(0.6)
+                        .foregroundStyle(TunnelTheme.inkTertiary)
+
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(TunnelTheme.aligned)
+                            .frame(width: 5, height: 5)
+                        Text("ALIGNED")
+                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(TunnelTheme.aligned)
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(TunnelTheme.alignedTint)
+                    .clipShape(Capsule())
+                }
 
                 Text(viewModel.currentPageTitle)
-                    .font(.caption.weight(.medium))
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(TunnelTheme.inkPrimary)
                     .lineLimit(1)
             }
 
-            Spacer()
+            Spacer(minLength: 6)
 
-            HStack(spacing: 6) {
-                Image(systemName: "line.3.horizontal.decrease")
-                    .font(.system(size: 10, weight: .bold))
-                Text("\(viewModel.blockedCount) CUT")
-                    .font(TunnelTypography.telemetryMeta)
-                    .monospacedDigit()
-            }
-            .foregroundStyle(viewModel.blockedCount > 0 ? TunnelTheme.signal : TunnelTheme.inkTertiary)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .tunnelHairlineCard(cornerRadius: 6, background: TunnelTheme.surface)
+            // Cut Counter Pill
+            Text(String(format: "%02d CUT", viewModel.blockedCount))
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(TunnelTheme.signal)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(TunnelTheme.signalTint.opacity(0.65))
+                .clipShape(Capsule())
+                .overlay(
+                    Capsule().stroke(TunnelTheme.signal.opacity(0.6), lineWidth: 0.8)
+                )
 
             Button {
                 controls.reload()
@@ -106,33 +123,18 @@ struct TunnelBrowserView: View {
         .background(TunnelTheme.surface)
     }
 
-    private func blockedNoticeBanner(reason: String) -> some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(TunnelTheme.signal)
-                .frame(width: 6, height: 6)
-
-            Text(reason)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(TunnelTheme.inkPrimary)
-                .lineLimit(1)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .tunnelGlass(cornerRadius: 16)
-    }
-
+    // MARK: - Bottom Liquid Glass HUD (Stitch #2 + Lock Telemetry)
     private var floatingTunnelHUD: some View {
         HStack(spacing: 12) {
             Circle()
                 .fill(TunnelTheme.signal)
-                .frame(width: 8, height: 8)
+                .frame(width: 7, height: 7)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("INTENT LOCKED")
                     .font(.system(size: 9, weight: .bold, design: .monospaced))
-                    .tracking(1)
-                    .foregroundStyle(TunnelTheme.inkTertiary)
+                    .tracking(0.9)
+                    .foregroundStyle(TunnelTheme.signal)
 
                 Text(viewModel.trimmedIntent)
                     .font(.caption.weight(.semibold))
@@ -146,9 +148,6 @@ struct TunnelBrowserView: View {
                 .font(TunnelTypography.telemetryTimer)
                 .monospacedDigit()
                 .foregroundStyle(TunnelTheme.inkPrimary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .tunnelHairlineCard(cornerRadius: 8, background: TunnelTheme.surfaceRecessed)
 
             Button {
                 hapticEndTrigger.toggle()
@@ -157,15 +156,139 @@ struct TunnelBrowserView: View {
                 Text("End")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 14)
                     .padding(.vertical, 7)
                     .background(TunnelTheme.signal)
                     .clipShape(Capsule())
             }
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .tunnelGlass(cornerRadius: 24)
+        .tunnelGlass(cornerRadius: 28)
+    }
+
+    // MARK: - Drift Blocked Modal (Figma #3 x Stitch #3 Hybrid)
+    private func driftInterceptOverlay(reason: String) -> some View {
+        ZStack {
+            Rectangle()
+                .fill(Color.black.opacity(0.68))
+                .background(.ultraThinMaterial)
+                .ignoresSafeArea()
+
+            VStack(alignment: .leading, spacing: 16) {
+                HStack {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(TunnelTheme.signal)
+                            .frame(width: 6, height: 6)
+                        Text("DRIFT BLOCKED")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .tracking(0.8)
+                            .foregroundStyle(TunnelTheme.signal)
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(TunnelTheme.signalTint)
+                    .clipShape(Capsule())
+                    .overlay(
+                        Capsule().stroke(TunnelTheme.signal.opacity(0.5), lineWidth: 0.75)
+                    )
+
+                    Spacer()
+
+                    Text("CUT / \(String(format: "%03d", viewModel.blockedCount))")
+                        .font(TunnelTypography.telemetryMeta)
+                        .monospacedDigit()
+                        .foregroundStyle(TunnelTheme.inkTertiary)
+                }
+
+                OpticalReticleView(mode: .driftBlocked)
+                    .frame(height: 112)
+                    .frame(maxWidth: .infinity)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("\(reason).")
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundStyle(TunnelTheme.inkPrimary)
+
+                    Text("Algorithmic feeds sit outside your declared session window. Your focus timer is still active.")
+                        .font(TunnelTypography.body)
+                        .foregroundStyle(TunnelTheme.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(TunnelTheme.aligned)
+                            .frame(width: 5, height: 5)
+                        Text("RETURN TO YOUR INTENT")
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(TunnelTheme.aligned)
+                    }
+
+                    Text(viewModel.trimmedIntent)
+                        .font(TunnelTypography.bodyMedium)
+                        .foregroundStyle(TunnelTheme.inkPrimary)
+
+                    if !viewModel.blockedURLPath.isEmpty {
+                        Divider().overlay(TunnelTheme.hairline)
+                        HStack {
+                            Text(viewModel.blockedURLPath.uppercased())
+                                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                .foregroundStyle(TunnelTheme.inkTertiary)
+                                .lineLimit(1)
+                            Spacer()
+                            Text("DENIED")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .foregroundStyle(TunnelTheme.signal)
+                        }
+                    }
+                }
+                .padding(14)
+                .tunnelHairlineCard(cornerRadius: 12, background: TunnelTheme.surfaceRecessed)
+
+                VStack(spacing: 10) {
+                    Button {
+                        viewModel.dismissBlockedOverlay()
+                    } label: {
+                        HStack {
+                            Text("Back to session")
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Image(systemName: "arrow.right")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 14)
+                        .background(TunnelTheme.signal)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        hapticEndTrigger.toggle()
+                        viewModel.endSession(in: modelContext)
+                    } label: {
+                        Text("End Session")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(TunnelTheme.inkPrimary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 13)
+                            .tunnelHairlineCard(cornerRadius: 12, background: TunnelTheme.surfaceRecessed)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(20)
+            .tunnelHairlineCard(
+                cornerRadius: 20,
+                background: TunnelTheme.surface,
+                borderColor: TunnelTheme.signal.opacity(0.65)
+            )
+            .padding(.horizontal, 20)
+        }
     }
 }

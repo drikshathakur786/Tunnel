@@ -4,37 +4,36 @@ import UIKit
 #endif
 
 /// Swiss Optical Instrument design tokens for Tunnel ("Signal & Void").
-/// Intentionally avoids generic SaaS/AI purple gradients, glows, and card bloat.
+/// Combines high-contrast hairline precision with restrained iOS 26 Liquid Glass HUD elements.
 public enum TunnelTheme {
-    // MARK: - Core Surfaces
+    // MARK: - Core Surfaces (Aligned to Design System)
     public static let canvas = dynamicColor(lightHex: 0xF7F6F2, darkHex: 0x0A0A0B)
     public static let surface = dynamicColor(lightHex: 0xFFFFFF, darkHex: 0x141416)
-    public static let surfaceRecessed = dynamicColor(lightHex: 0xEFECE5, darkHex: 0x1C1C1F)
+    public static let surfaceRecessed = dynamicColor(lightHex: 0xECEAE4, darkHex: 0x1C1C1F)
 
     // MARK: - Ink Hierarchy
-    public static let inkPrimary = dynamicColor(lightHex: 0x111113, darkHex: 0xF5F5F7)
-    public static let inkSecondary = dynamicColor(lightHex: 0x52525B, darkHex: 0xA1A1AA)
-    public static let inkTertiary = dynamicColor(lightHex: 0x8A8A93, darkHex: 0x6E6E77)
+    public static let inkPrimary = dynamicColor(lightHex: 0x121214, darkHex: 0xF4F4F6)
+    public static let inkSecondary = dynamicColor(lightHex: 0x5C5C66, darkHex: 0x94949E)
+    public static let inkTertiary = dynamicColor(lightHex: 0x8A8A94, darkHex: 0x6E6E77)
 
     // MARK: - Hairline Precision Strokes
-    public static let hairline = dynamicColor(
-        lightRGBA: (0.0, 0.0, 0.0, 0.08),
-        darkRGBA: (1.0, 1.0, 1.0, 0.10)
-    )
+    public static let hairline = dynamicColor(lightHex: 0xE2E0DA, darkHex: 0x242428)
     public static let hairlineStrong = dynamicColor(
-        lightRGBA: (0.0, 0.0, 0.0, 0.16),
-        darkRGBA: (1.0, 1.0, 1.0, 0.18)
+        lightRGBA: (0.07, 0.07, 0.08, 0.16),
+        darkRGBA: (1.0, 1.0, 1.0, 0.16)
     )
 
     // MARK: - Semantic Signals
-    /// International Signal Vermilion (#FF4D1C) — reserved strictly for active focus lock, drift freeze, and primary CTA.
+    /// International Signal Vermilion (#FF4D1C) — reserved strictly for active focus lock, drift intercept, and primary CTA.
     public static let signal = Color(hex: 0xFF4D1C)
-    /// Muted Optical Emerald (#1F9D68) — reserved for aligned/on-topic verification and completed goals.
+    public static let signalTint = dynamicColor(lightHex: 0xFFEBE6, darkHex: 0x2E150F)
+    /// Muted Optical Emerald (#1F9D68) — reserved for aligned/on-topic telemetry and armed optical reticle.
     public static let aligned = Color(hex: 0x1F9D68)
+    public static let alignedTint = dynamicColor(lightHex: 0xE6F6EE, darkHex: 0x0E291D)
 
-    public static let cornerRadius: CGFloat = 12
-    public static let compactCornerRadius: CGFloat = 8
-    public static let hairlineWidth: CGFloat = 0.5
+    public static let cornerRadius: CGFloat = 14
+    public static let compactCornerRadius: CGFloat = 10
+    public static let hairlineWidth: CGFloat = 0.75
 
     // MARK: - Dynamic Color Builders
     public static func dynamicColor(lightHex: UInt32, darkHex: UInt32) -> Color {
@@ -69,11 +68,11 @@ public enum TunnelTheme {
 }
 
 public enum TunnelTypography {
-    public static let displayTitle = Font.system(size: 30, weight: .semibold, design: .default)
-    public static let sectionHeader = Font.system(size: 13, weight: .semibold, design: .monospaced)
-    public static let body = Font.system(size: 15, weight: .regular, design: .default)
-    public static let bodyMedium = Font.system(size: 15, weight: .medium, design: .default)
-    public static let telemetryLarge = Font.system(size: 34, weight: .medium, design: .monospaced)
+    public static let displayTitle = Font.system(size: 28, weight: .bold, design: .default)
+    public static let sectionHeader = Font.system(size: 12, weight: .semibold, design: .monospaced)
+    public static let body = Font.system(size: 14, weight: .regular, design: .default)
+    public static let bodyMedium = Font.system(size: 14, weight: .medium, design: .default)
+    public static let telemetryLarge = Font.system(size: 32, weight: .medium, design: .monospaced)
     public static let telemetryTimer = Font.system(size: 15, weight: .semibold, design: .monospaced)
     public static let telemetryMeta = Font.system(size: 11, weight: .medium, design: .monospaced)
 }
@@ -82,6 +81,7 @@ public enum TunnelTypography {
 public struct TunnelHairlineCardModifier: ViewModifier {
     let cornerRadius: CGFloat
     let background: Color
+    let borderColor: Color
 
     public func body(content: Content) -> some View {
         content
@@ -89,7 +89,7 @@ public struct TunnelHairlineCardModifier: ViewModifier {
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(TunnelTheme.hairline, lineWidth: TunnelTheme.hairlineWidth)
+                    .stroke(borderColor, lineWidth: TunnelTheme.hairlineWidth)
             )
     }
 }
@@ -127,13 +127,20 @@ public struct TunnelGlassModifier: ViewModifier {
 public extension View {
     func tunnelHairlineCard(
         cornerRadius: CGFloat = TunnelTheme.cornerRadius,
-        background: Color = TunnelTheme.surface
+        background: Color = TunnelTheme.surface,
+        borderColor: Color = TunnelTheme.hairline
     ) -> some View {
-        modifier(TunnelHairlineCardModifier(cornerRadius: cornerRadius, background: background))
+        modifier(
+            TunnelHairlineCardModifier(
+                cornerRadius: cornerRadius,
+                background: background,
+                borderColor: borderColor
+            )
+        )
     }
 
     /// Applies iOS 26 Liquid Glass with an ultraThinMaterial hairline fallback on iOS 18+.
-    func tunnelGlass(cornerRadius: CGFloat = 22) -> some View {
+    func tunnelGlass(cornerRadius: CGFloat = 24) -> some View {
         modifier(TunnelGlassModifier(cornerRadius: cornerRadius))
     }
 }
