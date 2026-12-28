@@ -108,4 +108,54 @@ final class TunnelKitTests: XCTestCase {
             XCTAssertFalse(decoded?.isEmpty ?? true)
         }
     }
+
+    func testIntentClassifierBlocksDriftAndAllowsAlignedContent() async {
+        let aligned = IntentClassificationRequest(
+            declaredIntent: "Swift Concurrency actors",
+            pageURL: "https://m.youtube.com/watch?v=sw6",
+            pageTitle: "Swift 6 Actors and Data Isolation Explained"
+        )
+        let alignedResult = await IntentClassifierService.shared.classify(aligned)
+        XCTAssertTrue(alignedResult.isAligned)
+        XCTAssertGreaterThanOrEqual(alignedResult.confidence, 0.7)
+
+        let drift = IntentClassificationRequest(
+            declaredIntent: "Swift Concurrency actors",
+            pageURL: "https://m.youtube.com/watch?v=fun",
+            pageTitle: "Top 10 Funny Cricket Moments 2026"
+        )
+        let driftResult = await IntentClassifierService.shared.classify(drift)
+        XCTAssertFalse(driftResult.isAligned)
+        XCTAssertGreaterThanOrEqual(driftResult.confidence, 0.8)
+    }
+
+    func testShouldEvaluateContentSkipsNeutralSearchAndInboxPages() {
+        XCTAssertFalse(IntentClassifierService.shouldEvaluateContent(
+            urlString: "https://m.youtube.com/results?search_query=swift",
+            title: "swift - YouTube"
+        ))
+        XCTAssertFalse(IntentClassifierService.shouldEvaluateContent(
+            urlString: "https://www.instagram.com/direct/inbox/",
+            title: "Inbox • Chats"
+        ))
+        XCTAssertTrue(IntentClassifierService.shouldEvaluateContent(
+            urlString: "https://m.youtube.com/watch?v=abc123",
+            title: "Swift 6 Actors Explained"
+        ))
+    }
+
+    func testTranscriptNotesServiceEncodesAndDecodesFlashcards() async {
+        let sessionID = UUID()
+        let payload = await TranscriptNotesService.shared.generateStudyNotePayload(
+            sessionID: sessionID,
+            declaredIntent: "PostgreSQL indexing",
+            visitedTitle: "B-Tree vs GIN Indexes",
+            visitedURL: "https://m.youtube.com/watch?v=pg",
+            platform: .youtube
+        )
+        XCTAssertEqual(payload.sessionID, sessionID)
+        XCTAssertTrue(payload.takeawaysMarkdown.contains("PostgreSQL indexing"))
+        let cards = TranscriptNotesService.decodeFlashcards(from: payload.flashcardsJSON)
+        XCTAssertEqual(cards.count, 2)
+    }
 }

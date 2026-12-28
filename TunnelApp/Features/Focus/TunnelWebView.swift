@@ -5,6 +5,8 @@ import WebKit
 struct TunnelBrowserControls {
     var goBack: () -> Void = {}
     var reload: () -> Void = {}
+    var loadURL: (URL) -> Void = { _ in }
+    var pauseAllMedia: () -> Void = {}
 }
 
 struct TunnelWebView: UIViewRepresentable {
@@ -62,6 +64,13 @@ struct TunnelWebView: UIViewRepresentable {
             },
             reload: { [weak webView] in
                 webView?.reload()
+            },
+            loadURL: { [weak webView] target in
+                webView?.load(URLRequest(url: target))
+            },
+            pauseAllMedia: { [weak webView] in
+                let js = "document.querySelectorAll('video, audio').forEach(el => { try { el.pause(); } catch(e) {} });"
+                webView?.evaluateJavaScript(js, completionHandler: nil)
             }
         )
         DispatchQueue.main.async {

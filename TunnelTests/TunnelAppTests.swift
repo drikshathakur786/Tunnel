@@ -47,4 +47,29 @@ final class TunnelAppTests: XCTestCase {
         XCTAssertEqual(saved.first?.driftWarningsCount, 1)
         XCTAssertNotNil(saved.first?.endedAt)
     }
+
+    @MainActor
+    func testTelemetryUpdateTriggersAIDriftOverlayOnOffTopicWatch() async throws {
+        let container = try TunnelModelContainer.makeInMemoryForTesting()
+        let context = container.mainContext
+
+        let vm = TunnelSessionViewModel()
+        vm.selectedPlatform = .youtube
+        vm.declaredIntent = "Python FastAPI backend"
+        vm.startSession(in: context)
+
+        vm.updatePageTelemetry(
+            urlString: "https://m.youtube.com/watch?v=snake",
+            title: "Giant Python Snake Eats Crocodile Documentary"
+        )
+
+        try await Task.sleep(nanoseconds: 250_000_000)
+
+        XCTAssertEqual(vm.alignmentBadge, .drifted)
+        XCTAssertEqual(vm.blockedCount, 1)
+        XCTAssertEqual(vm.blockedItemTitle, "Giant Python Snake Eats Crocodile Documentary")
+        XCTAssertNotNil(vm.activeBlockedOverlayReason)
+
+        vm.endSession(in: context)
+    }
 }

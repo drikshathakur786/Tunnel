@@ -3,6 +3,12 @@ import Foundation
 import SwiftData
 import TunnelKit
 
+enum TunnelAlignmentBadge: Equatable {
+    case aligned
+    case checking
+    case drifted
+}
+
 @MainActor
 final class TunnelSessionViewModel: ObservableObject {
     @Published var selectedPlatform: TunnelPlatform = .youtube
@@ -14,15 +20,25 @@ final class TunnelSessionViewModel: ObservableObject {
     @Published private(set) var remainingSeconds: Int = 0
     @Published private(set) var blockedCount: Int = 0
     @Published private(set) var lastBlockedReason: String?
+
+    // Drift & AI Gate Telemetry
     @Published var activeBlockedOverlayReason: String?
     @Published private(set) var blockedURLPath: String = ""
+    @Published private(set) var blockedItemTitle: String = ""
+    @Published private(set) var blockedExplanation: String = ""
+    @Published private(set) var alignmentBadge: TunnelAlignmentBadge = .aligned
+
     @Published private(set) var currentPageTitle: String = ""
     @Published private(set) var currentPageHost: String = ""
     @Published var isBrowserPresented: Bool = false
 
     private var timerTask: Task<Void, Never>?
     private var clearBannerTask: Task<Void, Never>?
+    private var classificationTask: Task<Void, Never>?
     private var sessionStartDate: Date?
+    private var lastClassifiedKey: String = ""
+    private var lastAlignedContentTitle: String = ""
+    private var lastAlignedContentURL: String = ""
 
     var trimmedIntent: String {
         declaredIntent.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -51,21 +67,37 @@ final class TunnelSessionViewModel: ObservableObject {
         lastBlockedReason = nil
         activeBlockedOverlayReason = nil
         blockedURLPath = ""
+        blockedItemTitle = ""
+        blockedExplanation = ""
+        alignmentBadge = .aligned
         currentPageTitle = selectedPlatform.displayName
         currentPageHost = targetURL.host ?? selectedPlatform.displayName
         sessionStartDate = Date()
+        lastClassifiedKey = ""
+        lastAlignedContentTitle = ""
+        lastAlignedContentURL = ""
         isBrowserPresented = true
 
         startCountdown(in: modelContext)
     }
 
-    func recordBlockedNavigation(reason: String, blockedPath: String = "") {
+    func recordBlockedNavigation(
+        reason: String,
+        blockedPath: String = "",
+        blockedTitle: String = "",
+        explanation: String = ""
+    ) {
         blockedCount += 1
         lastBlockedReason = reason
         activeBlockedOverlayReason = reason
         if !blockedPath.isEmpty {
             blockedURLPath = blockedPath
         }
+        blockedItemTitle = blockedTitle
+        blockedExplanation = explanation.isEmpty
+            ? "Algorithmic feeds sit outside your declared session window. Your focus timer is still active."
+            : explanation
+        alignmentBadge = .drifted
         activeSession?.driftWarningsCount = blockedCount
 
         clearBannerTask?.cancel()
@@ -78,6 +110,7 @@ final class TunnelSessionViewModel: ObservableObject {
 
     func dismissBlockedOverlay() {
         activeBlockedOverlayReason = nil
+        alignmentBadge = .aligned
     }
 
     func updatePageTelemetry(urlString: String, title: String) {
@@ -88,6 +121,42 @@ final class TunnelSessionViewModel: ObservableObject {
         if !cleanTitle.isEmpty {
             currentPageTitle = cleanTitle
         }
+
+        guard IntentClassifierService.shouldEvaluateContent(urlString: urlString, title: cleanTitle) else {
+            return
+        }
+
+        let key = "\(urlString)|\(cleanTitle)"
+        guard key != lastClassifiedKey else { return }
+        lastClassifiedKey = key
+
+        classificationTask?.cancel()
+        alignmentBadge = .checking
+
+        let request = IntentClassificationRequest(
+            declaredIntent: trimmedIntent,
+            pageURL: urlString,
+            pageTitle: cleanTitle
+        )
+
+        classificationTask = Task { [weak self] in
+            let result = await IntentClassifierService.shared.classify(request)
+            guard let self, !Task.isCancelled else { return }
+
+            if !result.isAligned && result.confidence >= 0.65 {
+                let path = URL(string: urlString).map { "\($0.host ?? "")\($0.path)" } ?? urlString
+                self.recordBlockedNavigation(
+                    reason: "Drift detected",
+                    blockedPath: path,
+                    blockedTitle: cleanTitle,
+                    explanation: result.shortReason
+                )
+            } else {
+                self.alignmentBadge = .aligned
+                self.lastAlignedContentTitle = cleanTitle
+                self.lastAlignedContentURL = urlString
+            }
+        }
     }
 
     func endSession(in modelContext: ModelContext) {
@@ -95,13 +164,43 @@ final class TunnelSessionViewModel: ObservableObject {
         timerTask = nil
         clearBannerTask?.cancel()
         clearBannerTask = nil
+        classificationTask?.cancel()
+        classificationTask = nil
 
-        if let record = activeSession {
+        let sessionSnapshot = activeSession
+        let capturedIntent = trimmedIntent
+        let capturedPlatform = selectedPlatform
+        let capturedTitle = lastAlignedContentTitle.isEmpty ? currentPageTitle : lastAlignedContentTitle
+        let capturedURL = lastAlignedContentURL.isEmpty ? (activeTargetURL?.absoluteString ?? "") : lastAlignedContentURL
+
+        if let record = sessionSnapshot {
             let elapsed = sessionStartDate.map { max(1, Int(Date().timeIntervalSince($0))) } ?? (record.plannedDurationSeconds - remainingSeconds)
             record.elapsedSeconds = elapsed
             record.driftWarningsCount = blockedCount
             record.endedAt = Date()
             try? modelContext.save()
+
+            // Persist study note when purposeful content was viewed or session ran >= 15s
+            if !lastAlignedContentTitle.isEmpty || elapsed >= 15 {
+                Task {
+                    let payload = await TranscriptNotesService.shared.generateStudyNotePayload(
+                        sessionID: record.id,
+                        declaredIntent: capturedIntent,
+                        visitedTitle: capturedTitle,
+                        visitedURL: capturedURL,
+                        platform: capturedPlatform
+                    )
+                    let note = TunnelStudyNote(
+                        sessionID: payload.sessionID,
+                        sourceTitle: payload.sourceTitle,
+                        sourceURLString: payload.sourceURLString,
+                        takeawaysMarkdown: payload.takeawaysMarkdown,
+                        flashcardsJSON: payload.flashcardsJSON
+                    )
+                    modelContext.insert(note)
+                    try? modelContext.save()
+                }
+            }
         }
 
         isBrowserPresented = false

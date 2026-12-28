@@ -45,6 +45,14 @@ struct TunnelBrowserView: View {
             if let blockedReason = viewModel.activeBlockedOverlayReason {
                 driftInterceptOverlay(reason: blockedReason)
                     .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                    .onAppear {
+                        controls.pauseAllMedia()
+                    }
+            }
+        }
+        .onChange(of: viewModel.activeBlockedOverlayReason) { _, newValue in
+            if newValue != nil {
+                controls.pauseAllMedia()
             }
         }
         .animation(.spring(response: 0.28, dampingFraction: 0.88), value: viewModel.activeBlockedOverlayReason)
@@ -73,18 +81,7 @@ struct TunnelBrowserView: View {
                         .tracking(0.6)
                         .foregroundStyle(TunnelTheme.inkTertiary)
 
-                    HStack(spacing: 4) {
-                        Circle()
-                            .fill(TunnelTheme.aligned)
-                            .frame(width: 5, height: 5)
-                        Text("ALIGNED")
-                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(TunnelTheme.aligned)
-                    }
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(TunnelTheme.alignedTint)
-                    .clipShape(Capsule())
+                    alignmentStatusPill
                 }
 
                 Text(viewModel.currentPageTitle)
@@ -212,7 +209,11 @@ struct TunnelBrowserView: View {
                         .font(.system(size: 24, weight: .bold))
                         .foregroundStyle(TunnelTheme.inkPrimary)
 
-                    Text("Algorithmic feeds sit outside your declared session window. Your focus timer is still active.")
+                    Text(
+                        viewModel.blockedExplanation.isEmpty
+                        ? "Algorithmic feeds sit outside your declared session window. Your focus timer is still active."
+                        : viewModel.blockedExplanation
+                    )
                         .font(TunnelTypography.body)
                         .foregroundStyle(TunnelTheme.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -223,7 +224,7 @@ struct TunnelBrowserView: View {
                         Circle()
                             .fill(TunnelTheme.aligned)
                             .frame(width: 5, height: 5)
-                        Text("RETURN TO YOUR INTENT")
+                        Text("DECLARED INTENT")
                             .font(.system(size: 10, weight: .semibold, design: .monospaced))
                             .foregroundStyle(TunnelTheme.aligned)
                     }
@@ -231,6 +232,22 @@ struct TunnelBrowserView: View {
                     Text(viewModel.trimmedIntent)
                         .font(TunnelTypography.bodyMedium)
                         .foregroundStyle(TunnelTheme.inkPrimary)
+
+                    if !viewModel.blockedItemTitle.isEmpty {
+                        Divider().overlay(TunnelTheme.hairline)
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(TunnelTheme.signal)
+                                .frame(width: 5, height: 5)
+                            Text("BLOCKED TITLE")
+                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(TunnelTheme.signal)
+                        }
+                        Text(viewModel.blockedItemTitle)
+                            .font(TunnelTypography.bodyMedium)
+                            .foregroundStyle(TunnelTheme.inkPrimary)
+                            .lineLimit(2)
+                    }
 
                     if !viewModel.blockedURLPath.isEmpty {
                         Divider().overlay(TunnelTheme.hairline)
@@ -251,10 +268,13 @@ struct TunnelBrowserView: View {
 
                 VStack(spacing: 10) {
                     Button {
+                        if !viewModel.blockedItemTitle.isEmpty, let entryURL = viewModel.activeTargetURL {
+                            controls.loadURL(entryURL)
+                        }
                         viewModel.dismissBlockedOverlay()
                     } label: {
                         HStack {
-                            Text("Back to session")
+                            Text(viewModel.blockedItemTitle.isEmpty ? "Back to session" : "Return to Search")
                                 .font(.subheadline.weight(.semibold))
                             Spacer()
                             Image(systemName: "arrow.right")
@@ -289,6 +309,50 @@ struct TunnelBrowserView: View {
                 borderColor: TunnelTheme.signal.opacity(0.65)
             )
             .padding(.horizontal, 20)
+        }
+    }
+
+    @ViewBuilder
+    private var alignmentStatusPill: some View {
+        switch viewModel.alignmentBadge {
+        case .aligned:
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(TunnelTheme.aligned)
+                    .frame(width: 5, height: 5)
+                Text("ALIGNED")
+                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(TunnelTheme.aligned)
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(TunnelTheme.alignedTint)
+            .clipShape(Capsule())
+        case .checking:
+            HStack(spacing: 4) {
+                ProgressView()
+                    .controlSize(.mini)
+                Text("VERIFYING")
+                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(TunnelTheme.inkSecondary)
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(TunnelTheme.surfaceRecessed)
+            .clipShape(Capsule())
+        case .drifted:
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(TunnelTheme.signal)
+                    .frame(width: 5, height: 5)
+                Text("DRIFT")
+                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(TunnelTheme.signal)
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(TunnelTheme.signalTint)
+            .clipShape(Capsule())
         }
     }
 }

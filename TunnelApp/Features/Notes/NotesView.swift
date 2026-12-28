@@ -6,6 +6,8 @@ struct NotesView: View {
     @Query(sort: \TunnelStudyNote.createdAt, order: .reverse)
     private var notes: [TunnelStudyNote]
 
+    @State private var expandedCardIDs: Set<UUID> = []
+
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
@@ -53,6 +55,8 @@ struct NotesView: View {
             }
             .filter { !$0.isEmpty }
 
+        let flashcards = TranscriptNotesService.decodeFlashcards(from: note.flashcardsJSON)
+
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("NOTE / \(String(format: "%02d", index))")
@@ -90,6 +94,56 @@ struct NotesView: View {
                             .font(TunnelTypography.body)
                             .foregroundStyle(TunnelTheme.inkSecondary)
                             .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+
+            if !flashcards.isEmpty {
+                Divider().overlay(TunnelTheme.hairline)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(flashcards) { card in
+                        let isExpanded = expandedCardIDs.contains(card.id)
+                        Button {
+                            withAnimation(.spring(response: 0.25, dampingFraction: 0.88)) {
+                                if isExpanded {
+                                    expandedCardIDs.remove(card.id)
+                                } else {
+                                    expandedCardIDs.insert(card.id)
+                                }
+                            }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "rectangle.stack")
+                                        .font(.system(size: 11, weight: .semibold))
+                                    Text("Q: \(card.question)")
+                                        .font(.caption.weight(.medium))
+                                        .lineLimit(2)
+                                        .multilineTextAlignment(.leading)
+                                    Spacer()
+                                    Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                                        .font(.system(size: 10, weight: .semibold))
+                                }
+                                .foregroundStyle(isExpanded ? TunnelTheme.signal : TunnelTheme.inkPrimary)
+
+                                if isExpanded {
+                                    Text(card.answer)
+                                        .font(.caption)
+                                        .foregroundStyle(TunnelTheme.inkSecondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 9)
+                            .background(isExpanded ? TunnelTheme.signal.opacity(0.08) : TunnelTheme.surfaceRecessed)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .stroke(isExpanded ? TunnelTheme.signal.opacity(0.75) : TunnelTheme.hairline, lineWidth: 0.8)
+                            )
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }
