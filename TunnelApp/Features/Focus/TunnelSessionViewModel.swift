@@ -14,6 +14,7 @@ final class TunnelSessionViewModel: ObservableObject {
     @Published var selectedPlatform: TunnelPlatform = .youtube
     @Published var declaredIntent: String = ""
     @Published var durationPreset: TunnelDurationPreset = .twentyFiveMinutes
+    @Published var strictModeEnabled: Bool = false
 
     @Published private(set) var activeSession: TunnelSessionRecord?
     @Published private(set) var activeTargetURL: URL?
@@ -31,6 +32,13 @@ final class TunnelSessionViewModel: ObservableObject {
     @Published private(set) var currentPageTitle: String = ""
     @Published private(set) var currentPageHost: String = ""
     @Published var isBrowserPresented: Bool = false
+
+    // Strict Mode Buddy Key Unlock State
+    @Published var isStrictUnlockPresented: Bool = false
+    @Published private(set) var activeBuddyRequest: TunnelBuddyKeyRequestDTO?
+    @Published var buddyCodeInput: String = ""
+    @Published var strictUnlockError: String?
+    @Published private(set) var isRequestingBuddyKey: Bool = false
 
     private var timerTask: Task<Void, Never>?
     private var clearBannerTask: Task<Void, Never>?
@@ -61,7 +69,8 @@ final class TunnelSessionViewModel: ObservableObject {
         let record = TunnelSessionRecord(
             platform: selectedPlatform,
             declaredIntent: trimmedIntent,
-            plannedDurationSeconds: durationPreset.seconds
+            plannedDurationSeconds: durationPreset.seconds,
+            strictModeEnabled: strictModeEnabled
         )
         modelContext.insert(record)
         try? modelContext.save()
@@ -83,6 +92,10 @@ final class TunnelSessionViewModel: ObservableObject {
         lastAlignedContentTitle = ""
         lastAlignedContentURL = ""
         isBrowserPresented = true
+        isStrictUnlockPresented = false
+        activeBuddyRequest = nil
+        buddyCodeInput = ""
+        strictUnlockError = nil
 
         TunnelLiveActivityCoordinator.shared.start(
             platformName: selectedPlatform.displayName,
@@ -186,6 +199,54 @@ final class TunnelSessionViewModel: ObservableObject {
         }
     }
 
+    func attemptEndSession(in modelContext: ModelContext) {
+        if strictModeEnabled && remainingSeconds > 0 {
+            strictUnlockError = nil
+            isStrictUnlockPresented = true
+        } else {
+            endSession(in: modelContext)
+        }
+    }
+
+    func requestBuddyUnlockKey(buddyEmail: String, authSession: TunnelAuthSession?) async {
+        strictUnlockError = nil
+        isRequestingBuddyKey = true
+        defer { isRequestingBuddyKey = false }
+
+        do {
+            let created = try await TunnelBuddyKeyService.shared.requestUnlockCode(
+                session: authSession,
+                buddyEmail: buddyEmail,
+                reason: "Early unlock during '\(trimmedIntent)'"
+            )
+            activeBuddyRequest = created
+        } catch {
+            strictUnlockError = error.localizedDescription
+        }
+    }
+
+    func verifyBuddyCodeAndEndSession(authSession: TunnelAuthSession?, in modelContext: ModelContext) async {
+        strictUnlockError = nil
+        guard let request = activeBuddyRequest else {
+            strictUnlockError = "Send a Buddy Key request first."
+            return
+        }
+
+        do {
+            let verified = try await TunnelBuddyKeyService.shared.verifyUnlockCode(
+                requestID: request.id,
+                enteredCode: buddyCodeInput,
+                session: authSession
+            )
+            if verified {
+                isStrictUnlockPresented = false
+                endSession(in: modelContext)
+            }
+        } catch {
+            strictUnlockError = error.localizedDescription
+        }
+    }
+
     func endSession(in modelContext: ModelContext) {
         timerTask?.cancel()
         timerTask = nil
@@ -207,6 +268,11 @@ final class TunnelSessionViewModel: ObservableObject {
             record.endedAt = Date()
             try? modelContext.save()
 
+            Task {
+                let authSession = await TunnelAuthService.shared.currentSession()
+                await TunnelCloudSyncService.shared.pushSession(record, session: authSession)
+            }
+
             // Persist study note when purposeful content was viewed or session ran >= 15s
             if !lastAlignedContentTitle.isEmpty || elapsed >= 15 {
                 Task {
@@ -226,6 +292,9 @@ final class TunnelSessionViewModel: ObservableObject {
                     )
                     modelContext.insert(note)
                     try? modelContext.save()
+
+                    let authSession = await TunnelAuthService.shared.currentSession()
+                    await TunnelCloudSyncService.shared.pushNote(note, session: authSession)
                 }
             }
         }

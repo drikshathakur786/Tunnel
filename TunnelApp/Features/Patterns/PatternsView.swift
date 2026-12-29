@@ -1,3 +1,4 @@
+import Charts
 import SwiftData
 import SwiftUI
 import TunnelKit
@@ -8,14 +9,20 @@ struct PatternsView: View {
 
     private struct HourBucket: Identifiable {
         let id: Int
-        let hourLabel: String
+        let slotLabel: String
         let score: Double
         let isPeak: Bool
-        let isOutlinedTail: Bool
+        let isTrailing: Bool
+    }
+
+    private struct HeatmapCell: Identifiable {
+        let id: String
+        let dayLabel: String
+        let blockLabel: String
+        let intensity: Double
     }
 
     private var hourlyBuckets: [HourBucket] {
-        // Group sessions into 12 two-hour slots across the day (08:00 -> 00:00)
         var counts = Array(repeating: 0, count: 12)
         for session in sessions {
             let hour = Calendar.current.component(.hour, from: session.startedAt)
@@ -29,18 +36,55 @@ struct PatternsView: View {
             : [0.10, 0.14, 0.10, 0.22, 0.15, 0.18, 0.26, 0.34, 0.45, 0.78, 0.92, 0.38]
 
         let maxVal = max(values.max() ?? 1.0, 1.0)
-        let sortedIndices = values.indices.sorted { values[$0] > values[$1] }
-        let peakSet = Set(sortedIndices.prefix(2))
+        let peakSet = Set(values.indices.sorted { values[$0] > values[$1] }.prefix(2))
 
         return values.enumerated().map { idx, val in
             HourBucket(
                 id: idx,
-                hourLabel: "\(idx)",
+                slotLabel: "\(idx)",
                 score: max(0.08, val / maxVal),
                 isPeak: peakSet.contains(idx),
-                isOutlinedTail: idx == values.count - 1 && !peakSet.contains(idx)
+                isTrailing: idx == values.count - 1 && !peakSet.contains(idx)
             )
         }
+    }
+
+    private var relapseHeatmapCells: [HeatmapCell] {
+        let calendar = Calendar.current
+        let todayStart = calendar.startOfDay(for: Date())
+        let dayFormatter = DateFormatter()
+        dayFormatter.dateFormat = "EEE"
+        let blocks = ["6a", "12p", "6p", "11p"]
+
+        var cells: [HeatmapCell] = []
+        for offset in (0..<7).reversed() {
+            guard let day = calendar.date(byAdding: .day, value: -offset, to: todayStart) else { continue }
+            let dayLabel = String(dayFormatter.string(from: day).prefix(2)).uppercased()
+            let daySessions = sessions.filter { calendar.isDate($0.startedAt, inSameDayAs: day) }
+
+            for (blockIdx, block) in blocks.enumerated() {
+                let blockCuts = daySessions.reduce(0) { sum, session in
+                    let hour = calendar.component(.hour, from: session.startedAt)
+                    let sessionBlock = hour < 12 ? 0 : (hour < 18 ? 1 : (hour < 22 ? 2 : 3))
+                    return sessionBlock == blockIdx ? sum + max(1, session.driftWarningsCount) : sum
+                }
+
+                let baseline: Double = sessions.isEmpty
+                    ? (blockIdx == 3 ? 0.75 : (blockIdx == 2 ? 0.38 : 0.12))
+                    : 0.08
+                let normalized = sessions.isEmpty ? baseline : min(1.0, Double(blockCuts) / 4.0)
+
+                cells.append(
+                    HeatmapCell(
+                        id: "\(offset)-\(blockIdx)",
+                        dayLabel: dayLabel,
+                        blockLabel: block,
+                        intensity: max(0.08, normalized)
+                    )
+                )
+            }
+        }
+        return cells
     }
 
     private var peakWindowLabel: String {
@@ -79,6 +123,7 @@ struct PatternsView: View {
             VStack(alignment: .leading, spacing: 18) {
                 headerRow
                 hourlyDriftCard
+                heatmapCard
                 liveActivitySection
             }
             .padding(.horizontal, 18)
@@ -103,9 +148,9 @@ struct PatternsView: View {
         }
     }
 
-    // MARK: - Peak Drift Bar Card
+    // MARK: - Swift Charts Hourly Drift Bar Chart
     private var hourlyDriftCard: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("PEAK DRIFT")
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
@@ -120,22 +165,21 @@ struct PatternsView: View {
                     .foregroundStyle(TunnelTheme.signal)
             }
 
-            HStack(alignment: .bottom, spacing: 6) {
-                ForEach(hourlyBuckets) { bucket in
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(barFill(bucket))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .stroke(
-                                    bucket.isOutlinedTail ? TunnelTheme.signal : Color.clear,
-                                    lineWidth: 1.0
-                                )
-                        )
-                        .frame(maxWidth: .infinity)
-                        .frame(height: max(14, CGFloat(bucket.score) * 116))
-                }
+            Chart(hourlyBuckets) { bucket in
+                BarMark(
+                    x: .value("Slot", bucket.slotLabel),
+                    y: .value("Risk", bucket.score)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .foregroundStyle(
+                    bucket.isPeak
+                        ? TunnelTheme.signal
+                        : (bucket.isTrailing ? TunnelTheme.signal.opacity(0.45) : TunnelTheme.surfaceRecessed)
+                )
             }
-            .frame(height: 120, alignment: .bottom)
+            .chartXAxis(.hidden)
+            .chartYAxis(.hidden)
+            .frame(height: 116)
 
             HStack {
                 Text("08:00")
@@ -153,14 +197,56 @@ struct PatternsView: View {
         .tunnelHairlineCard(cornerRadius: 18, background: TunnelTheme.surface)
     }
 
-    private func barFill(_ bucket: HourBucket) -> Color {
-        if bucket.isPeak {
-            return TunnelTheme.signal
+    // MARK: - Swift Charts 7D Relapse Window Heatmap
+    private var heatmapCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("RELAPSE WINDOWS")
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .tracking(0.9)
+                    .foregroundStyle(TunnelTheme.inkTertiary)
+
+                Spacer()
+
+                Text(sessions.isEmpty ? "BASELINE" : "\(sessions.count) SESSIONS")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(TunnelTheme.inkTertiary)
+            }
+
+            Chart(relapseHeatmapCells) { cell in
+                RectangleMark(
+                    x: .value("Day", cell.dayLabel),
+                    y: .value("Block", cell.blockLabel),
+                    width: .ratio(0.84),
+                    height: .ratio(0.76)
+                )
+                .cornerRadius(4)
+                .foregroundStyle(
+                    cell.intensity >= 0.65
+                        ? TunnelTheme.signal
+                        : (cell.intensity >= 0.30
+                            ? TunnelTheme.signal.opacity(0.45)
+                            : TunnelTheme.surfaceRecessed)
+                )
+            }
+            .chartXAxis {
+                AxisMarks { _ in
+                    AxisValueLabel()
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .foregroundStyle(TunnelTheme.inkTertiary)
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .leading) { _ in
+                    AxisValueLabel()
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .foregroundStyle(TunnelTheme.inkTertiary)
+                }
+            }
+            .frame(height: 112)
         }
-        if bucket.isOutlinedTail {
-            return TunnelTheme.signalTint.opacity(0.45)
-        }
-        return TunnelTheme.surfaceRecessed
+        .padding(16)
+        .tunnelHairlineCard(cornerRadius: 18, background: TunnelTheme.surface)
     }
 
     // MARK: - Live Activity Preview Card
@@ -172,7 +258,6 @@ struct PatternsView: View {
                 .foregroundStyle(TunnelTheme.inkTertiary)
 
             VStack(spacing: 14) {
-                // Dynamic Island Compact Pill Preview
                 HStack(spacing: 10) {
                     HStack(spacing: 5) {
                         Circle()
@@ -197,7 +282,6 @@ struct PatternsView: View {
                         .stroke(TunnelTheme.hairline, lineWidth: TunnelTheme.hairlineWidth)
                 )
 
-                // Lock Screen Activity Card Preview
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 5) {

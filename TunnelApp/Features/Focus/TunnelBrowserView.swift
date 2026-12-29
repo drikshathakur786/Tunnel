@@ -5,6 +5,7 @@ import TunnelKit
 struct TunnelBrowserView: View {
     @Environment(\.modelContext) private var modelContext
     @ObservedObject var viewModel: TunnelSessionViewModel
+    @ObservedObject var authViewModel: TunnelAuthViewModel
 
     @State private var controls = TunnelBrowserControls()
     @State private var quickSearchQuery = ""
@@ -64,6 +65,9 @@ struct TunnelBrowserView: View {
             if newValue != nil {
                 controls.pauseAllMedia()
             }
+        }
+        .sheet(isPresented: $viewModel.isStrictUnlockPresented) {
+            StrictBuddyUnlockSheet(viewModel: viewModel, authViewModel: authViewModel)
         }
         .animation(.spring(response: 0.26, dampingFraction: 0.88), value: viewModel.activeBlockedOverlayReason)
         .sensoryFeedback(.warning, trigger: hapticBlockTrigger)
@@ -211,7 +215,7 @@ struct TunnelBrowserView: View {
 
             Button {
                 hapticEndTrigger.toggle()
-                viewModel.endSession(in: modelContext)
+                viewModel.attemptEndSession(in: modelContext)
             } label: {
                 Text("End")
                     .font(.caption.weight(.bold))
@@ -342,7 +346,7 @@ struct TunnelBrowserView: View {
 
                     Button {
                         hapticEndTrigger.toggle()
-                        viewModel.endSession(in: modelContext)
+                        viewModel.attemptEndSession(in: modelContext)
                     } label: {
                         Text("End Session")
                             .font(.subheadline.weight(.medium))
@@ -364,5 +368,144 @@ struct TunnelBrowserView: View {
             .padding(.horizontal, 12)
             .padding(.bottom, 12)
         }
+    }
+}
+
+private struct StrictBuddyUnlockSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+    @ObservedObject var viewModel: TunnelSessionViewModel
+    @ObservedObject var authViewModel: TunnelAuthViewModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(TunnelTheme.signal)
+                        .frame(width: 6, height: 6)
+                    Text("STRICT BUDDY KEY")
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .tracking(0.8)
+                        .foregroundStyle(TunnelTheme.signal)
+                }
+
+                Spacer()
+
+                Text(TunnelFormatter.mmss(viewModel.remainingSeconds))
+                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(TunnelTheme.inkSecondary)
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Locked until countdown finishes.")
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(TunnelTheme.inkPrimary)
+
+                Text("To end early, send a 6-digit approval key to your accountability buddy.")
+                    .font(TunnelTypography.body)
+                    .foregroundStyle(TunnelTheme.inkSecondary)
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("LINKED BUDDY EMAIL")
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(TunnelTheme.inkTertiary)
+
+                TextField("friend@example.com", text: $authViewModel.buddyEmail)
+                    .font(TunnelTypography.body)
+                    .foregroundStyle(TunnelTheme.inkPrimary)
+                    .keyboardType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    .tunnelHairlineCard(cornerRadius: 12, background: TunnelTheme.surface)
+            }
+
+            Button {
+                Task {
+                    await viewModel.requestBuddyUnlockKey(
+                        buddyEmail: authViewModel.buddyEmail,
+                        authSession: authViewModel.session
+                    )
+                }
+            } label: {
+                HStack {
+                    Text(viewModel.activeBuddyRequest == nil ? "Request 6-Digit Buddy Key" : "Resend Buddy Key")
+                        .font(.subheadline.weight(.semibold))
+                    Spacer()
+                    if viewModel.isRequestingBuddyKey {
+                        ProgressView().tint(.white)
+                    } else {
+                        Image(systemName: "paperplane")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+                .background(TunnelTheme.inkPrimary)
+                .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(viewModel.isRequestingBuddyKey)
+
+            if let activeReq = viewModel.activeBuddyRequest {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(
+                        authViewModel.session?.mode == .supabase
+                            ? "Code dispatched via Supabase Realtime to \(activeReq.buddy_email)."
+                            : "Offline demo key generated for \(activeReq.buddy_email): \(activeReq.approval_code)"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(TunnelTheme.aligned)
+
+                    TextField("Enter 6-digit code", text: $viewModel.buddyCodeInput)
+                        .font(.system(size: 18, weight: .semibold, design: .monospaced))
+                        .keyboardType(.numberPad)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
+                        .tunnelHairlineCard(cornerRadius: 12, background: TunnelTheme.surface)
+
+                    Button {
+                        Task {
+                            await viewModel.verifyBuddyCodeAndEndSession(
+                                authSession: authViewModel.session,
+                                in: modelContext
+                            )
+                        }
+                    } label: {
+                        Text("Unlock & End Session")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(TunnelTheme.signal)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            if let error = viewModel.strictUnlockError {
+                Text(error)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(TunnelTheme.signal)
+            }
+
+            Spacer()
+
+            Button("Keep Focusing") {
+                dismiss()
+            }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(TunnelTheme.inkSecondary)
+            .frame(maxWidth: .infinity)
+            .buttonStyle(.plain)
+        }
+        .padding(22)
+        .background(TunnelTheme.canvas.ignoresSafeArea())
     }
 }

@@ -7,6 +7,7 @@ import FamilyControls
 
 struct ProfileView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
     @AppStorage("tunnel.hasCompletedOnboarding.v1") private var hasCompletedOnboarding = true
     @Query(sort: \TunnelSessionRecord.startedAt, order: .reverse)
     private var sessions: [TunnelSessionRecord]
@@ -18,6 +19,7 @@ struct ProfileView: View {
     @State private var editedName = ""
     @State private var showSignOutConfirm = false
     @State private var showSafariGuide = false
+    @State private var showBuddySheet = false
 
     private var totalMinutes: Int {
         sessions.reduce(0) { $0 + max($1.elapsedSeconds, 0) } / 60
@@ -64,6 +66,9 @@ struct ProfileView: View {
         .background(TunnelTheme.canvas.ignoresSafeArea())
         .sheet(isPresented: $viewModel.isAuthPresented) {
             AuthView(viewModel: viewModel)
+        }
+        .sheet(isPresented: $showBuddySheet) {
+            BuddyAccountabilitySheet(viewModel: viewModel)
         }
         .modifier(ProfileFamilyPickerModifier(shieldManager: shieldManager))
         .alert("Safari Feed Stripper", isPresented: $showSafariGuide) {
@@ -282,6 +287,67 @@ struct ProfileView: View {
                 .overlay(TunnelTheme.hairline)
                 .padding(.leading, 16)
 
+            Button {
+                showBuddySheet = true
+                Task { await viewModel.refreshIncomingBuddyRequests() }
+            } label: {
+                HStack {
+                    Text("Buddy Key Accountability")
+                        .font(TunnelTypography.bodyMedium)
+                        .foregroundStyle(TunnelTheme.inkPrimary)
+                    Spacer()
+                    if !viewModel.incomingBuddyRequests.isEmpty {
+                        Text("\(viewModel.incomingBuddyRequests.count) PENDING")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(TunnelTheme.signal)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(TunnelTheme.signalTint)
+                            .clipShape(Capsule())
+                    } else {
+                        Text(viewModel.buddyEmail.isEmpty ? "Unlinked" : viewModel.buddyEmail)
+                            .font(.caption)
+                            .foregroundStyle(TunnelTheme.inkSecondary)
+                            .lineLimit(1)
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(TunnelTheme.inkTertiary)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 15)
+            }
+            .buttonStyle(.plain)
+
+            Divider()
+                .overlay(TunnelTheme.hairline)
+                .padding(.leading, 16)
+
+            Button {
+                Task { await viewModel.syncCloudData(in: modelContext) }
+            } label: {
+                HStack {
+                    Text("Cloud Sync")
+                        .font(TunnelTypography.bodyMedium)
+                        .foregroundStyle(TunnelTheme.inkPrimary)
+                    Spacer()
+                    if viewModel.isSyncing {
+                        ProgressView()
+                    } else {
+                        Text(viewModel.syncStatusLabel ?? (viewModel.isCloudConfigured ? "Sync Now" : "Local Only"))
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(viewModel.isCloudConfigured ? TunnelTheme.aligned : TunnelTheme.inkSecondary)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 15)
+            }
+            .buttonStyle(.plain)
+
+            Divider()
+                .overlay(TunnelTheme.hairline)
+                .padding(.leading, 16)
+
             HStack {
                 Text("AI Intent Gate")
                     .font(TunnelTypography.bodyMedium)
@@ -390,5 +456,120 @@ private struct ProfileFamilyPickerModifier: ViewModifier {
         #else
         content
         #endif
+    }
+}
+
+private struct BuddyAccountabilitySheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var viewModel: TunnelAuthViewModel
+
+    var body: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 20) {
+                HStack {
+                    Text("Buddy Key")
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundStyle(TunnelTheme.inkPrimary)
+                    Spacer()
+                    Button("Done") { dismiss() }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(TunnelTheme.inkPrimary)
+                        .buttonStyle(.plain)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("LINKED ACCOUNTABILITY BUDDY")
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(TunnelTheme.inkTertiary)
+
+                    TextField("friend@example.com", text: $viewModel.buddyEmail)
+                        .font(TunnelTypography.body)
+                        .foregroundStyle(TunnelTheme.inkPrimary)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 13)
+                        .tunnelHairlineCard(cornerRadius: 12, background: TunnelTheme.surface)
+
+                    Toggle("Strict Mode enabled by default", isOn: $viewModel.strictModePreferred)
+                        .font(TunnelTypography.bodyMedium)
+                        .tint(TunnelTheme.signal)
+                        .padding(.top, 4)
+                }
+
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("INCOMING UNLOCK REQUESTS")
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(TunnelTheme.inkTertiary)
+                        Spacer()
+                        Button("Refresh") {
+                            Task { await viewModel.refreshIncomingBuddyRequests() }
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(TunnelTheme.signal)
+                        .buttonStyle(.plain)
+                    }
+
+                    if viewModel.incomingBuddyRequests.isEmpty {
+                        Text("No pending unlock requests for your account.")
+                            .font(.caption)
+                            .foregroundStyle(TunnelTheme.inkSecondary)
+                            .padding(14)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .tunnelHairlineCard(cornerRadius: 12, background: TunnelTheme.surface)
+                    } else {
+                        ForEach(viewModel.incomingBuddyRequests) { req in
+                            VStack(alignment: .leading, spacing: 10) {
+                                HStack {
+                                    Text(req.requester_email)
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(TunnelTheme.inkPrimary)
+                                    Spacer()
+                                    Text(req.approval_code)
+                                        .font(.system(size: 18, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(TunnelTheme.signal)
+                                }
+
+                                if !req.reason.isEmpty {
+                                    Text(req.reason)
+                                        .font(.caption)
+                                        .foregroundStyle(TunnelTheme.inkSecondary)
+                                }
+
+                                HStack(spacing: 10) {
+                                    Button("Approve") {
+                                        Task { await viewModel.respondToBuddyRequest(req, approve: true) }
+                                    }
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 9)
+                                    .background(TunnelTheme.aligned)
+                                    .clipShape(Capsule())
+                                    .buttonStyle(.plain)
+
+                                    Button("Deny") {
+                                        Task { await viewModel.respondToBuddyRequest(req, approve: false) }
+                                    }
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(TunnelTheme.inkPrimary)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 9)
+                                    .background(TunnelTheme.surfaceRecessed)
+                                    .clipShape(Capsule())
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(14)
+                            .tunnelHairlineCard(cornerRadius: 14, background: TunnelTheme.surface)
+                        }
+                    }
+                }
+            }
+            .padding(20)
+        }
+        .background(TunnelTheme.canvas.ignoresSafeArea())
     }
 }

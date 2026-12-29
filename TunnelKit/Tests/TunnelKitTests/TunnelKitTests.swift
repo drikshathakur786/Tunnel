@@ -217,4 +217,48 @@ final class TunnelKitTests: XCTestCase {
         let signedIn = try await auth.signIn(email: "driksha@example.com", password: "focus123")
         XCTAssertEqual(signedIn.displayName, "Driksha T.")
     }
+
+    func testBuddyKeyServiceGeneratesVerifiesAndExpiresCorrectly() async throws {
+        let suite = "group.com.driksha.tunnel.buddytest.\(UUID().uuidString)"
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+
+        let service = TunnelBuddyKeyService(defaultsSuiteName: suite)
+
+        do {
+            _ = try await service.requestUnlockCode(session: nil, buddyEmail: "not-an-email", reason: "Emergency")
+            XCTFail("Expected invalidBuddyEmail")
+        } catch let error as TunnelBuddyKeyError {
+            XCTAssertEqual(error, .invalidBuddyEmail)
+        }
+
+        let created = try await service.requestUnlockCode(
+            session: nil,
+            buddyEmail: "friend@tunnel.app",
+            reason: "Need to check urgent message"
+        )
+        XCTAssertEqual(created.approval_code.count, 6)
+
+        let incoming = await service.fetchIncomingRequests(forEmail: "friend@tunnel.app", session: nil)
+        XCTAssertEqual(incoming.count, 1)
+        XCTAssertEqual(incoming.first?.approval_code, created.approval_code)
+
+        do {
+            _ = try await service.verifyUnlockCode(requestID: created.id, enteredCode: "000000", session: nil)
+            if created.approval_code != "000000" {
+                XCTFail("Expected codeMismatch")
+            }
+        } catch let error as TunnelBuddyKeyError {
+            XCTAssertEqual(error, .codeMismatch)
+        }
+
+        let unlocked = try await service.verifyUnlockCode(
+            requestID: created.id,
+            enteredCode: created.approval_code,
+            session: nil
+        )
+        XCTAssertTrue(unlocked)
+
+        let afterApprove = await service.fetchIncomingRequests(forEmail: "friend@tunnel.app", session: nil)
+        XCTAssertEqual(afterApprove.count, 0)
+    }
 }

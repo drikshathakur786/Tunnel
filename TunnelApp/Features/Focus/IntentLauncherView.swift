@@ -36,7 +36,7 @@ struct IntentLauncherView: View {
         }
         .background(TunnelTheme.canvas.ignoresSafeArea())
         .fullScreenCover(isPresented: $viewModel.isBrowserPresented) {
-            TunnelBrowserView(viewModel: viewModel)
+            TunnelBrowserView(viewModel: viewModel, authViewModel: authViewModel)
         }
         .onReceive(NotificationCenter.default.publisher(for: .tunnelHandoffRequested)) { _ in
             processPendingHandoff()
@@ -50,6 +50,7 @@ struct IntentLauncherView: View {
             if !authViewModel.isSignedIn {
                 viewModel.durationPreset = authViewModel.defaultWindow
             }
+            viewModel.strictModeEnabled = authViewModel.strictModePreferred
             processPendingHandoff()
         }
         .onChange(of: authViewModel.defaultWindow) { _, newWindow in
@@ -177,40 +178,74 @@ struct IntentLauncherView: View {
             Divider()
                 .overlay(TunnelTheme.hairline)
 
-            // WINDOW
-            HStack {
-                Text("WINDOW")
-                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                    .tracking(0.9)
-                    .foregroundStyle(TunnelTheme.inkTertiary)
+            // WINDOW + STRICT LOCK
+            VStack(spacing: 12) {
+                HStack {
+                    Text("WINDOW")
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .tracking(0.9)
+                        .foregroundStyle(TunnelTheme.inkTertiary)
 
-                Spacer()
+                    Spacer()
 
-                HStack(spacing: 4) {
-                    ForEach(TunnelDurationPreset.allCases) { preset in
-                        let selected = viewModel.durationPreset == preset
-                        Button {
-                            viewModel.durationPreset = preset
-                        } label: {
-                            Text(preset.label)
-                                .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                                .monospacedDigit()
-                                .foregroundStyle(selected ? TunnelTheme.inkPrimary : TunnelTheme.inkSecondary)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(selected ? TunnelTheme.surface : Color.clear)
-                                .clipShape(Capsule())
-                                .overlay(
-                                    Capsule()
-                                        .stroke(selected ? TunnelTheme.signal : Color.clear, lineWidth: 1.2)
-                                )
+                    HStack(spacing: 4) {
+                        ForEach(TunnelDurationPreset.allCases) { preset in
+                            let selected = viewModel.durationPreset == preset
+                            Button {
+                                viewModel.durationPreset = preset
+                            } label: {
+                                Text(preset.label)
+                                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                    .monospacedDigit()
+                                    .foregroundStyle(selected ? TunnelTheme.inkPrimary : TunnelTheme.inkSecondary)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(selected ? TunnelTheme.surface : Color.clear)
+                                    .clipShape(Capsule())
+                                    .overlay(
+                                        Capsule()
+                                            .stroke(selected ? TunnelTheme.signal : Color.clear, lineWidth: 1.2)
+                                    )
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
+                    .padding(4)
+                    .background(TunnelTheme.surfaceRecessed)
+                    .clipShape(Capsule())
                 }
-                .padding(4)
-                .background(TunnelTheme.surfaceRecessed)
-                .clipShape(Capsule())
+
+                HStack {
+                    HStack(spacing: 6) {
+                        Image(systemName: viewModel.strictModeEnabled ? "lock.fill" : "lock")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(viewModel.strictModeEnabled ? TunnelTheme.signal : TunnelTheme.inkTertiary)
+                        Text("STRICT BUDDY KEY")
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .tracking(0.8)
+                            .foregroundStyle(viewModel.strictModeEnabled ? TunnelTheme.inkPrimary : TunnelTheme.inkTertiary)
+                    }
+
+                    Spacer()
+
+                    Button {
+                        viewModel.strictModeEnabled.toggle()
+                    } label: {
+                        Text(viewModel.strictModeEnabled ? "ARMED" : "OFF")
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .tracking(0.7)
+                            .foregroundStyle(viewModel.strictModeEnabled ? TunnelTheme.signal : TunnelTheme.inkSecondary)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 5)
+                            .background(viewModel.strictModeEnabled ? TunnelTheme.signalTint.opacity(0.65) : TunnelTheme.surfaceRecessed)
+                            .clipShape(Capsule())
+                            .overlay(
+                                Capsule()
+                                    .stroke(viewModel.strictModeEnabled ? TunnelTheme.signal.opacity(0.5) : Color.clear, lineWidth: 0.85)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)

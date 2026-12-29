@@ -128,4 +128,22 @@ final class TunnelAppTests: XCTestCase {
         await authVM.signOut()
         XCTAssertFalse(authVM.isSignedIn)
     }
+
+    @MainActor
+    func testStrictModeRequiresBuddyKeyBeforeEndingEarly() throws {
+        let container = try TunnelModelContainer.makeInMemoryForTesting()
+        let context = container.mainContext
+
+        let vm = TunnelSessionViewModel(classifier: IntentClassifierService(apiKeyProvider: { nil }))
+        vm.declaredIntent = "Algorithms revision"
+        vm.strictModeEnabled = true
+        vm.startSession(in: context)
+
+        vm.attemptEndSession(in: context)
+        XCTAssertTrue(vm.isStrictUnlockPresented)
+        XCTAssertTrue(vm.isBrowserPresented)
+
+        vm.endSession(in: context)
+        XCTAssertFalse(vm.isBrowserPresented)
+    }
 }
