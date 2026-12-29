@@ -3,7 +3,7 @@
   <p><strong>Keep the signal. Cut the feed.</strong></p>
   <p>An intent-gated iOS focus browser that strips algorithmic feeds without locking you out of useful content.</p>
   <br />
-  <img src="./assets/tunnel-story.gif" alt="Before Tunnel vs After Tunnel — Keep the signal, cut the feed" width="100%" />
+  <img src="./assets/tunnel-before-after.gif" alt="Before Tunnel vs After Tunnel — Keep the signal, cut the feed" width="100%" />
 </div>
 
 <br />
