@@ -1,4 +1,3 @@
-import Charts
 import SwiftData
 import SwiftUI
 import TunnelKit
@@ -7,285 +6,239 @@ struct PatternsView: View {
     @Query(sort: \TunnelSessionRecord.startedAt, order: .reverse)
     private var sessions: [TunnelSessionRecord]
 
-    private struct DailyFocusBucket: Identifiable {
-        let id: Date
-        let dayLabel: String
-        let minutes: Int
-        let isToday: Bool
+    private struct HourBucket: Identifiable {
+        let id: Int
+        let hourLabel: String
+        let score: Double
+        let isPeak: Bool
+        let isOutlinedTail: Bool
     }
 
-    private var totalMinutes: Int {
-        let totalSecs = sessions.reduce(0) { $0 + max($1.elapsedSeconds, 0) }
-        return totalSecs / 60
-    }
+    private var hourlyBuckets: [HourBucket] {
+        // Group sessions into 12 two-hour slots across the day (08:00 -> 00:00)
+        var counts = Array(repeating: 0, count: 12)
+        for session in sessions {
+            let hour = Calendar.current.component(.hour, from: session.startedAt)
+            let slot = max(0, min(11, (hour >= 8 ? hour - 8 : hour + 16) / 2))
+            counts[slot] += max(1, session.driftWarningsCount)
+        }
 
-    private var totalCuts: Int {
-        sessions.reduce(0) { $0 + $1.driftWarningsCount }
-    }
+        let hasLiveData = counts.contains(where: { $0 > 0 })
+        let values: [Double] = hasLiveData
+            ? counts.map { Double($0) }
+            : [0.10, 0.14, 0.10, 0.22, 0.15, 0.18, 0.26, 0.34, 0.45, 0.78, 0.92, 0.38]
 
-    private var activeDaysCount: Int {
-        let days = Set(sessions.map { Calendar.current.startOfDay(for: $0.startedAt) })
-        return days.count
-    }
+        let maxVal = max(values.max() ?? 1.0, 1.0)
+        let sortedIndices = values.indices.sorted { values[$0] > values[$1] }
+        let peakSet = Set(sortedIndices.prefix(2))
 
-    private var formattedFocusDuration: String {
-        let hrs = totalMinutes / 60
-        let mins = totalMinutes % 60
-        return "\(hrs)h  \(String(format: "%02d", mins))m"
-    }
-
-    private var dailyBuckets: [DailyFocusBucket] {
-        let calendar = Calendar.current
-        let todayStart = calendar.startOfDay(for: Date())
-        let formatter = DateFormatter()
-        formatter.dateFormat = "EEEEE"
-
-        return (0..<7).reversed().compactMap { offset in
-            guard let day = calendar.date(byAdding: .day, value: -offset, to: todayStart) else { return nil }
-            let daySessions = sessions.filter { calendar.isDate($0.startedAt, inSameDayAs: day) }
-            let mins = daySessions.reduce(0) { $0 + max($1.elapsedSeconds, 60) } / 60
-            return DailyFocusBucket(
-                id: day,
-                dayLabel: formatter.string(from: day),
-                minutes: mins,
-                isToday: offset == 0
+        return values.enumerated().map { idx, val in
+            HourBucket(
+                id: idx,
+                hourLabel: "\(idx)",
+                score: max(0.08, val / maxVal),
+                isPeak: peakSet.contains(idx),
+                isOutlinedTail: idx == values.count - 1 && !peakSet.contains(idx)
             )
         }
     }
 
-    private var platformCutsBreakdown: [(name: String, cuts: Int)] {
-        TunnelPlatform.allCases
-            .map { platform in
-                let cuts = sessions
-                    .filter { $0.platform == platform }
-                    .reduce(0) { $0 + $1.driftWarningsCount }
-                return (platform.displayName, cuts)
-            }
-            .sorted { $0.cuts > $1.cuts }
+    private var peakWindowLabel: String {
+        if let top = sessions.max(by: { $0.driftWarningsCount < $1.driftWarningsCount }),
+           top.driftWarningsCount > 0 {
+            let hour = Calendar.current.component(.hour, from: top.startedAt)
+            return formatWindow(startHour: hour)
+        }
+        return "11 PM – 12 AM"
+    }
+
+    private var activeSnapshot: TunnelActiveSessionSnapshot? {
+        TunnelSharedState.loadActiveSession()
+    }
+
+    private var liveCardIntent: String {
+        if let active = activeSnapshot, active.isActive {
+            return active.declaredIntent
+        }
+        return sessions.first?.declaredIntent ?? "Swift Concurrency actors"
+    }
+
+    private var liveCardCountdown: String {
+        if let active = activeSnapshot, active.isActive {
+            let remaining = max(0, Int(active.targetEndDate.timeIntervalSinceNow))
+            return TunnelFormatter.mmss(remaining)
+        }
+        if let last = sessions.first {
+            return TunnelFormatter.mmss(last.plannedDurationSeconds)
+        }
+        return "25:00"
     }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
                 headerRow
-                summaryMetricsCard
-                dailyFocusChartCard
-                filteredDomainsCard
-                liveActivityPreviewCard
+                hourlyDriftCard
+                liveActivitySection
             }
             .padding(.horizontal, 18)
-            .padding(.top, 10)
+            .padding(.top, 12)
             .padding(.bottom, 104)
         }
         .background(TunnelTheme.canvas.ignoresSafeArea())
     }
 
+    // MARK: - Header
     private var headerRow: some View {
         HStack(alignment: .firstTextBaseline) {
             Text("Patterns")
-                .font(.system(size: 28, weight: .bold))
+                .font(.system(size: 30, weight: .bold))
                 .foregroundStyle(TunnelTheme.inkPrimary)
 
             Spacer()
 
-            Text("TNL / 05  •  7-DAY")
-                .font(TunnelTypography.telemetryMeta)
-                .tracking(0.8)
+            Text("7D")
+                .font(.system(size: 12, weight: .semibold, design: .monospaced))
                 .foregroundStyle(TunnelTheme.inkTertiary)
         }
     }
 
-    // MARK: - Top Protected Focus Time Card (Figma #5)
-    private var summaryMetricsCard: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("PROTECTED FOCUS TIME")
-                .font(TunnelTypography.telemetryMeta)
-                .tracking(0.9)
-                .foregroundStyle(TunnelTheme.inkTertiary)
-
-            HStack(alignment: .center) {
-                Text(formattedFocusDuration)
-                    .font(.system(size: 32, weight: .semibold, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(TunnelTheme.inkPrimary)
-
-                Spacer()
-
-                Text("\(String(format: "%02d", sessions.count)) SESSIONS")
-                    .font(TunnelTypography.telemetryMeta)
-                    .monospacedDigit()
-                    .foregroundStyle(TunnelTheme.inkSecondary)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .tunnelHairlineCard(cornerRadius: 8, background: TunnelTheme.surfaceRecessed)
-            }
-
-            Divider().overlay(TunnelTheme.hairline)
-
+    // MARK: - Peak Drift Bar Card
+    private var hourlyDriftCard: some View {
+        VStack(alignment: .leading, spacing: 18) {
             HStack {
-                telemetryStat(value: String(format: "%03d", totalCuts), label: "FEED CUTS")
-                Spacer()
-                telemetryStat(value: String(format: "%03d", sessions.filter { $0.endedAt != nil }.count), label: "COMPLETED")
-                Spacer()
-                telemetryStat(value: String(format: "%03d", activeDaysCount), label: "DAYS ACTIVE")
-            }
-        }
-        .padding(18)
-        .tunnelHairlineCard()
-    }
-
-    private func telemetryStat(value: String, label: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(value)
-                .font(.system(size: 20, weight: .medium, design: .monospaced))
-                .monospacedDigit()
-                .foregroundStyle(TunnelTheme.inkPrimary)
-            Text(label)
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(TunnelTheme.inkTertiary)
-        }
-    }
-
-    // MARK: - Swift Charts 7-Day Focus Histogram (Figma #5 x Stitch #5)
-    private var dailyFocusChartCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("FOCUS BY DAY")
-                    .font(TunnelTypography.telemetryMeta)
+                Text("PEAK DRIFT")
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
                     .tracking(0.9)
                     .foregroundStyle(TunnelTheme.inkTertiary)
+
                 Spacer()
-                Text("MIN / DAY")
-                    .font(TunnelTypography.telemetryMeta)
-                    .foregroundStyle(TunnelTheme.inkTertiary)
+
+                Text(peakWindowLabel)
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .tracking(0.4)
+                    .foregroundStyle(TunnelTheme.signal)
             }
 
-            Chart(dailyBuckets) { bucket in
-                BarMark(
-                    x: .value("Day", bucket.dayLabel),
-                    y: .value("Minutes", max(bucket.minutes, 1))
-                )
-                .foregroundStyle(bucket.isToday ? TunnelTheme.signal : TunnelTheme.inkPrimary.opacity(bucket.minutes > 0 ? 0.85 : 0.16))
-                .cornerRadius(4)
-            }
-            .chartYAxis {
-                AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { _ in
-                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                        .foregroundStyle(TunnelTheme.hairline)
-                    AxisValueLabel()
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(TunnelTheme.inkTertiary)
+            HStack(alignment: .bottom, spacing: 6) {
+                ForEach(hourlyBuckets) { bucket in
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(barFill(bucket))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .stroke(
+                                    bucket.isOutlinedTail ? TunnelTheme.signal : Color.clear,
+                                    lineWidth: 1.0
+                                )
+                        )
+                        .frame(maxWidth: .infinity)
+                        .frame(height: max(14, CGFloat(bucket.score) * 116))
                 }
             }
-            .chartXAxis {
-                AxisMarks { value in
-                    AxisValueLabel()
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
-                        .foregroundStyle(TunnelTheme.inkSecondary)
-                }
+            .frame(height: 120, alignment: .bottom)
+
+            HStack {
+                Text("08:00")
+                Spacer()
+                Text("16:00")
+                Spacer()
+                Text("00:00")
+                    .foregroundStyle(TunnelTheme.signal)
             }
-            .frame(height: 150)
+            .font(.system(size: 10, weight: .medium, design: .monospaced))
+            .monospacedDigit()
+            .foregroundStyle(TunnelTheme.inkTertiary)
         }
-        .padding(18)
-        .tunnelHairlineCard()
+        .padding(16)
+        .tunnelHairlineCard(cornerRadius: 18, background: TunnelTheme.surface)
     }
 
-    // MARK: - Filtered Breakdown
-    private var filteredDomainsCard: some View {
+    private func barFill(_ bucket: HourBucket) -> Color {
+        if bucket.isPeak {
+            return TunnelTheme.signal
+        }
+        if bucket.isOutlinedTail {
+            return TunnelTheme.signalTint.opacity(0.45)
+        }
+        return TunnelTheme.surfaceRecessed
+    }
+
+    // MARK: - Live Activity Preview Card
+    private var liveActivitySection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("01   BY TARGET DOMAIN")
-                .font(TunnelTypography.telemetryMeta)
+            Text("LIVE ACTIVITY")
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
                 .tracking(0.9)
                 .foregroundStyle(TunnelTheme.inkTertiary)
 
-            VStack(spacing: 0) {
-                ForEach(Array(platformCutsBreakdown.enumerated()), id: \.offset) { index, item in
-                    HStack {
-                        Text(item.name)
-                            .font(TunnelTypography.bodyMedium)
+            VStack(spacing: 14) {
+                // Dynamic Island Compact Pill Preview
+                HStack(spacing: 10) {
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(TunnelTheme.signal)
+                            .frame(width: 5, height: 5)
+                        Text("TUNNEL")
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
                             .foregroundStyle(TunnelTheme.inkPrimary)
-                        Spacer()
-                        Text("\(String(format: "%02d", item.cuts)) CUTS")
-                            .font(TunnelTypography.telemetryMeta)
-                            .monospacedDigit()
-                            .foregroundStyle(item.cuts > 0 ? TunnelTheme.signal : TunnelTheme.inkTertiary)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
 
-                    if index < platformCutsBreakdown.count - 1 {
-                        Divider()
-                            .overlay(TunnelTheme.hairline)
-                            .padding(.leading, 16)
-                    }
-                }
-            }
-            .tunnelHairlineCard()
-        }
-    }
-
-    // MARK: - Lock Screen / Dynamic Island Preview (Stitch #5)
-    private var liveActivityPreviewCard: some View {
-        let latestIntent = sessions.first?.declaredIntent ?? "Learning Swift Concurrency actors"
-        let latestPlatform = sessions.first?.platform.displayName.uppercased() ?? "YOUTUBE"
-        let latestCuts = sessions.first?.driftWarningsCount ?? 0
-
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("LIVE ACTIVITY PREVIEW")
-                .font(TunnelTypography.telemetryMeta)
-                .tracking(0.9)
-                .foregroundStyle(TunnelTheme.inkTertiary)
-
-            VStack(spacing: 12) {
-                // Dynamic Island Pill Mockup
-                HStack(spacing: 8) {
-                    Circle()
-                        .fill(TunnelTheme.signal)
-                        .frame(width: 6, height: 6)
-                    Text("TUNNEL")
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .foregroundStyle(.white)
-                    Text("25:00")
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    Text(liveCardCountdown)
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
                         .foregroundStyle(TunnelTheme.signal)
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
-                .background(Color.black)
+                .background(TunnelTheme.canvas)
                 .clipShape(Capsule())
-                .overlay(Capsule().stroke(TunnelTheme.hairline, lineWidth: 0.75))
+                .overlay(
+                    Capsule()
+                        .stroke(TunnelTheme.hairline, lineWidth: TunnelTheme.hairlineWidth)
+                )
 
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
+                // Lock Screen Activity Card Preview
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 5) {
                             Circle()
                                 .fill(TunnelTheme.signal)
                                 .frame(width: 5, height: 5)
                             Text("INTENT LOCKED")
-                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                .tracking(0.8)
                                 .foregroundStyle(TunnelTheme.signal)
                         }
-                        Text(latestIntent)
+
+                        Text(liveCardIntent)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(TunnelTheme.inkPrimary)
                             .lineLimit(1)
-                        Text("\(latestPlatform)  •  \(latestCuts) CUT")
-                            .font(.system(size: 10, weight: .medium, design: .monospaced))
-                            .foregroundStyle(TunnelTheme.inkTertiary)
                     }
 
-                    Spacer()
+                    Spacer(minLength: 10)
 
-                    Text("25:00")
-                        .font(.system(size: 20, weight: .medium, design: .monospaced))
+                    Text(liveCardCountdown)
+                        .font(.system(size: 18, weight: .semibold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(TunnelTheme.inkPrimary)
                 }
                 .padding(14)
-                .tunnelHairlineCard(cornerRadius: 12, background: TunnelTheme.surfaceRecessed)
+                .tunnelHairlineCard(cornerRadius: 14, background: TunnelTheme.surfaceRecessed)
             }
             .padding(16)
-            .tunnelHairlineCard()
+            .tunnelHairlineCard(cornerRadius: 18, background: TunnelTheme.surface)
         }
+    }
+
+    private func formatWindow(startHour: Int) -> String {
+        let nextHour = (startHour + 1) % 24
+        return "\(hourString(startHour)) – \(hourString(nextHour))"
+    }
+
+    private func hourString(_ hour24: Int) -> String {
+        let period = hour24 >= 12 ? "PM" : "AM"
+        let h12 = hour24 % 12 == 0 ? 12 : hour24 % 12
+        return "\(h12) \(period)"
     }
 }

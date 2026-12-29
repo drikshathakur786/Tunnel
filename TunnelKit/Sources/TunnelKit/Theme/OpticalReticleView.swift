@@ -22,7 +22,6 @@ public struct OpticalReticleView: View {
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
             let radius = min(size.width, size.height) * 0.44
 
-            // Concentric calibration rings
             let ringFractions: [CGFloat] = [1.0, 0.72, 0.45]
             for (index, fraction) in ringFractions.enumerated() {
                 let r = radius * fraction
@@ -32,7 +31,6 @@ public struct OpticalReticleView: View {
                 context.stroke(ringPath, with: .color(accentColor.opacity(opacity)), lineWidth: 0.9)
             }
 
-            // Outer calibration ticks
             let tickCount = 32
             for i in 0..<tickCount {
                 let angle = (Double(i) / Double(tickCount)) * (.pi * 2.0)
@@ -50,7 +48,6 @@ public struct OpticalReticleView: View {
                 context.stroke(tick, with: .color(accentColor.opacity(i % 4 == 0 ? 0.55 : 0.25)), lineWidth: 0.8)
             }
 
-            // Crosshair axes
             var axis = Path()
             let axisExtent = mode == .driftBlocked ? radius * 1.35 : radius * 1.08
             axis.move(to: CGPoint(x: center.x - axisExtent, y: center.y))
@@ -63,20 +60,56 @@ public struct OpticalReticleView: View {
                 let dotRect = CGRect(x: center.x - 4, y: center.y - 4, width: 8, height: 8)
                 context.fill(Path(ellipseIn: dotRect), with: .color(accentColor))
             } else {
-                // Diagonal cut slash through target center & waveform hatch lines
                 var slash = Path()
                 slash.move(to: CGPoint(x: center.x - 6, y: center.y + 6))
                 slash.addLine(to: CGPoint(x: center.x + 6, y: center.y - 6))
                 context.stroke(slash, with: .color(accentColor), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
-
-                for offset in stride(from: -18.0, through: 10.0, by: 9.0) {
-                    var cutMark = Path()
-                    let xBase = center.x - radius * 0.92 + CGFloat(offset)
-                    cutMark.move(to: CGPoint(x: xBase - 4, y: center.y + 10))
-                    cutMark.addLine(to: CGPoint(x: xBase + 7, y: center.y - 10))
-                    context.stroke(cutMark, with: .color(accentColor.opacity(0.35)), lineWidth: 1.0)
-                }
             }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Hardware aperture dial emblem used in Onboarding and Profile screens.
+public struct OpticalApertureEmblem: View {
+    public let size: CGFloat
+    public let arcProgress: Double
+
+    public init(size: CGFloat = 92, arcProgress: Double = 0.28) {
+        self.size = size
+        self.arcProgress = arcProgress
+    }
+
+    public var body: some View {
+        ZStack {
+            Circle()
+                .fill(Color(hex: 0x0E0E10))
+                .frame(width: size, height: size)
+
+            Circle()
+                .stroke(TunnelTheme.hairlineStrong, lineWidth: 1.0)
+                .frame(width: size * 0.96, height: size * 0.96)
+
+            Circle()
+                .stroke(Color.white.opacity(0.10), lineWidth: 0.75)
+                .frame(width: size * 0.72, height: size * 0.72)
+
+            Circle()
+                .stroke(Color.white.opacity(0.08), lineWidth: 0.75)
+                .frame(width: size * 0.48, height: size * 0.48)
+
+            Circle()
+                .trim(from: 0, to: arcProgress)
+                .stroke(
+                    TunnelTheme.signal,
+                    style: StrokeStyle(lineWidth: 2.2, lineCap: .round)
+                )
+                .rotationEffect(.degrees(-135))
+                .frame(width: size * 0.96, height: size * 0.96)
+
+            Circle()
+                .fill(TunnelTheme.signal)
+                .frame(width: size * 0.14, height: size * 0.14)
         }
         .accessibilityHidden(true)
     }

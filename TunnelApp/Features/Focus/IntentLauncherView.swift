@@ -1,9 +1,6 @@
 import SwiftData
 import SwiftUI
 import TunnelKit
-#if canImport(FamilyControls)
-import FamilyControls
-#endif
 
 struct IntentLauncherView: View {
     @Environment(\.modelContext) private var modelContext
@@ -12,41 +9,35 @@ struct IntentLauncherView: View {
     private var sessions: [TunnelSessionRecord]
 
     @StateObject private var viewModel = TunnelSessionViewModel()
-    @StateObject private var shieldManager = TunnelScreenTimeManager()
     @ObservedObject var authViewModel: TunnelAuthViewModel
     @FocusState private var intentFieldFocused: Bool
-    @State private var launchHapticTrigger = false
 
-    private var cutsTodayCount: Int {
-        let startOfDay = Calendar.current.startOfDay(for: Date())
-        return sessions
-            .filter { $0.startedAt >= startOfDay }
-            .reduce(0) { $0 + $1.driftWarningsCount }
-    }
+    @State private var launchHapticTrigger = false
+    @State private var isRecentExpanded = false
 
     var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 20) {
-                brandTopHeader
-                instrumentHeroCard
-                domainPickerSection
-                intentInputSection
-                durationAndLaunchSection
-                systemShieldSection
+        VStack(spacing: 0) {
+            topHeaderRow
+                .padding(.horizontal, 18)
+                .padding(.top, 12)
 
-                if !sessions.isEmpty {
-                    recentSessionsSection
+            Spacer(minLength: 16)
+
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 14) {
+                    Spacer(minLength: 32)
+                    controlConsoleCard
+                    primaryLaunchButton
+                    recentSessionsCard
                 }
+                .padding(.horizontal, 18)
+                .padding(.bottom, 96)
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 10)
-            .padding(.bottom, 104)
         }
         .background(TunnelTheme.canvas.ignoresSafeArea())
         .fullScreenCover(isPresented: $viewModel.isBrowserPresented) {
             TunnelBrowserView(viewModel: viewModel)
         }
-        .modifier(FamilyPickerSheetModifier(shieldManager: shieldManager))
         .onReceive(NotificationCenter.default.publisher(for: .tunnelHandoffRequested)) { _ in
             processPendingHandoff()
         }
@@ -69,362 +60,259 @@ struct IntentLauncherView: View {
         .sensoryFeedback(.impact(weight: .medium), trigger: launchHapticTrigger)
     }
 
-    // MARK: - Editorial Header (Figma TNL/01 + Crosshair Glyph)
-    private var brandTopHeader: some View {
+    // MARK: - Top Header (Focus + • READY + Profile Pill)
+    private var topHeaderRow: some View {
         HStack(alignment: .center) {
-            HStack(spacing: 8) {
-                Image(systemName: "scope")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(TunnelTheme.inkPrimary)
-
-                Text("Tunnel")
-                    .font(.system(size: 24, weight: .bold, design: .default))
-                    .foregroundStyle(TunnelTheme.inkPrimary)
-            }
+            Text("Focus")
+                .font(.system(size: 30, weight: .bold))
+                .foregroundStyle(TunnelTheme.inkPrimary)
 
             Spacer()
 
-            Button {
-                authViewModel.openAccountEntry()
-            } label: {
-                HStack(spacing: 6) {
-                    if authViewModel.isSignedIn {
-                        Circle()
-                            .fill(TunnelTheme.aligned)
-                            .frame(width: 6, height: 6)
-                        Text(authViewModel.operatorInitials)
-                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(TunnelTheme.inkPrimary)
-                    } else {
-                        Image(systemName: "person.crop.circle")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(TunnelTheme.inkSecondary)
-                        Text("SIGN IN")
-                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                            .tracking(0.8)
-                            .foregroundStyle(TunnelTheme.inkSecondary)
-                    }
+            HStack(spacing: 8) {
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(TunnelTheme.aligned)
+                        .frame(width: 6, height: 6)
+                    Text("READY")
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .tracking(0.8)
+                        .foregroundStyle(TunnelTheme.aligned)
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .tunnelHairlineCard(cornerRadius: 16, background: TunnelTheme.surface)
+                .background(TunnelTheme.alignedTint.opacity(0.65))
+                .clipShape(Capsule())
+                .overlay(
+                    Capsule()
+                        .stroke(TunnelTheme.aligned.opacity(0.35), lineWidth: TunnelTheme.hairlineWidth)
+                )
+
+                Button {
+                    authViewModel.openAccountEntry()
+                } label: {
+                    Group {
+                        if authViewModel.isSignedIn {
+                            Text(authViewModel.operatorInitials)
+                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(TunnelTheme.inkPrimary)
+                        } else {
+                            Image(systemName: "person")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(TunnelTheme.inkSecondary)
+                        }
+                    }
+                    .frame(width: 30, height: 30)
+                    .background(TunnelTheme.surface)
+                    .clipShape(Circle())
+                    .overlay(
+                        Circle()
+                            .stroke(TunnelTheme.hairline, lineWidth: TunnelTheme.hairlineWidth)
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(authViewModel.isSignedIn ? "Open profile" : "Sign in or create account")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(authViewModel.isSignedIn ? "Open profile" : "Sign in or create account")
         }
     }
 
-    // MARK: - Hero Card (Stitch Telemetry + Figma Optical Reticle)
-    private var instrumentHeroCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 8) {
-                Circle()
-                    .fill(TunnelTheme.aligned)
-                    .frame(width: 7, height: 7)
-
-                Text("OPTICAL FILTER · READY")
-                    .font(TunnelTypography.telemetryMeta)
-                    .tracking(1.0)
-                    .foregroundStyle(TunnelTheme.aligned)
-
-                Spacer()
-
-                Text("F/01")
-                    .font(TunnelTypography.telemetryMeta)
+    // MARK: - Unified Control Console Card (DOMAIN / INTENT / WINDOW)
+    private var controlConsoleCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // DOMAIN
+            VStack(alignment: .leading, spacing: 10) {
+                Text("DOMAIN")
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .tracking(0.9)
                     .foregroundStyle(TunnelTheme.inkTertiary)
+
+                HStack(spacing: 4) {
+                    ForEach(TunnelPlatform.allCases) { platform in
+                        let selected = viewModel.selectedPlatform == platform
+                        Button {
+                            viewModel.selectedPlatform = platform
+                        } label: {
+                            Text(shortPlatformLabel(platform))
+                                .font(.subheadline.weight(selected ? .semibold : .medium))
+                                .foregroundStyle(selected ? TunnelTheme.canvas : TunnelTheme.inkSecondary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 8)
+                                .background(selected ? TunnelTheme.inkPrimary : Color.clear)
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(4)
+                .background(TunnelTheme.surfaceRecessed)
+                .clipShape(Capsule())
             }
-
-            HStack(alignment: .center, spacing: 12) {
-                Text("Keep the signal.\nCut the feed.")
-                    .font(TunnelTypography.displayTitle)
-                    .foregroundStyle(TunnelTheme.inkPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Spacer(minLength: 8)
-
-                OpticalReticleView(mode: .standby)
-                    .frame(width: 82, height: 82)
-            }
+            .padding(16)
 
             Divider()
                 .overlay(TunnelTheme.hairline)
 
-            HStack(spacing: 18) {
-                metricInline(value: "04", label: "DOMAINS", accent: TunnelTheme.inkPrimary)
-                metricInline(
-                    value: String(format: "%02d", cutsTodayCount),
-                    label: "CUT TODAY",
-                    accent: TunnelTheme.inkPrimary
-                )
-                Spacer()
-                metricInline(value: "\(sessions.count)", label: "LOGGED", accent: TunnelTheme.aligned)
-            }
-        }
-        .padding(18)
-        .tunnelHairlineCard()
-    }
-
-    private func metricInline(value: String, label: String, accent: Color) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(value)
-                .font(.system(size: 17, weight: .semibold, design: .monospaced))
-                .monospacedDigit()
-                .foregroundStyle(accent)
-
-            Text(label)
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .tracking(0.6)
-                .foregroundStyle(TunnelTheme.inkTertiary)
-        }
-    }
-
-    // MARK: - 01 Target Domain (Stitch Capsule Pills + Figma Numbering)
-    private var domainPickerSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("01   TARGET DOMAIN")
-                .font(TunnelTypography.telemetryMeta)
-                .tracking(1.0)
-                .foregroundStyle(TunnelTheme.inkTertiary)
-
-            HStack(spacing: 8) {
-                ForEach(TunnelPlatform.allCases) { platform in
-                    let selected = viewModel.selectedPlatform == platform
-                    Button {
-                        viewModel.selectedPlatform = platform
-                    } label: {
-                        Text(platform.displayName)
-                            .font(.subheadline.weight(selected ? .semibold : .medium))
-                            .foregroundStyle(selected ? TunnelTheme.canvas : TunnelTheme.inkSecondary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                            .background(selected ? TunnelTheme.inkPrimary : TunnelTheme.surface)
-                            .clipShape(Capsule())
-                            .overlay(
-                                Capsule()
-                                    .stroke(selected ? Color.clear : TunnelTheme.hairline, lineWidth: TunnelTheme.hairlineWidth)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-
-            Text("Stripping: \(viewModel.selectedPlatform.strippedElementsSummary)")
-                .font(TunnelTypography.telemetryMeta)
-                .foregroundStyle(TunnelTheme.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    // MARK: - 02 Declared Intent
-    private var intentInputSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("02   DECLARED INTENT")
-                .font(TunnelTypography.telemetryMeta)
-                .tracking(1.0)
-                .foregroundStyle(TunnelTheme.inkTertiary)
-
-            HStack(spacing: 10) {
-                Image(systemName: "scope")
-                    .font(.system(size: 14, weight: .medium))
+            // INTENT
+            VStack(alignment: .leading, spacing: 10) {
+                Text("INTENT")
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .tracking(0.9)
                     .foregroundStyle(TunnelTheme.inkTertiary)
 
-                TextField(
-                    intentExampleHint,
-                    text: $viewModel.declaredIntent,
-                    axis: .vertical
-                )
-                .lineLimit(1...2)
-                .font(TunnelTypography.body)
-                .foregroundStyle(TunnelTheme.inkPrimary)
-                .focused($intentFieldFocused)
-                .submitLabel(.go)
-                .onSubmit {
-                    triggerSessionStart()
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 13)
-            .tunnelHairlineCard(
-                cornerRadius: 12,
-                background: TunnelTheme.surface,
-                borderColor: intentFieldFocused ? TunnelTheme.inkSecondary : TunnelTheme.hairline
-            )
-
-            Text("Use a specific goal so Tunnel can block feed drift cleanly.")
-                .font(.caption)
-                .foregroundStyle(TunnelTheme.inkTertiary)
-        }
-    }
-
-    // MARK: - 03 Session Window & Primary CTA
-    private var durationAndLaunchSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("03   SESSION WINDOW")
-                .font(TunnelTypography.telemetryMeta)
-                .tracking(1.0)
-                .foregroundStyle(TunnelTheme.inkTertiary)
-
-            HStack(spacing: 8) {
-                ForEach(TunnelDurationPreset.allCases) { preset in
-                    let isSelected = viewModel.durationPreset == preset
-                    Button {
-                        viewModel.durationPreset = preset
-                    } label: {
-                        Text(preset.label)
-                            .font(TunnelTypography.telemetryTimer)
-                            .monospacedDigit()
-                            .foregroundStyle(isSelected ? TunnelTheme.inkPrimary : TunnelTheme.inkSecondary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                            .background(isSelected ? TunnelTheme.signal.opacity(0.08) : TunnelTheme.surface)
-                            .clipShape(Capsule())
-                            .overlay(
-                                Capsule()
-                                    .stroke(isSelected ? TunnelTheme.signal : TunnelTheme.hairline, lineWidth: isSelected ? 1.1 : TunnelTheme.hairlineWidth)
-                            )
+                TextField(intentExampleHint, text: $viewModel.declaredIntent)
+                    .font(TunnelTypography.body)
+                    .foregroundStyle(TunnelTheme.inkPrimary)
+                    .focused($intentFieldFocused)
+                    .submitLabel(.go)
+                    .onSubmit {
+                        triggerSessionStart()
                     }
-                    .buttonStyle(.plain)
-                }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    .background(TunnelTheme.surfaceRecessed)
+                    .clipShape(Capsule())
             }
+            .padding(16)
 
-            Button {
-                triggerSessionStart()
-            } label: {
-                HStack {
-                    Text("Open \(viewModel.selectedPlatform.displayName) in Tunnel")
-                        .font(.subheadline.weight(.semibold))
-                    Spacer()
-                    Image(systemName: "arrow.right")
-                        .font(.subheadline.weight(.semibold))
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 15)
-                .background(viewModel.canStartSession ? TunnelTheme.signal : TunnelTheme.inkTertiary.opacity(0.35))
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .disabled(!viewModel.canStartSession)
+            Divider()
+                .overlay(TunnelTheme.hairline)
 
-            HStack(spacing: 6) {
-                Image(systemName: "lock")
-                    .font(.system(size: 10, weight: .semibold))
-                Text("LOCKS TO YOUR INTENT UNTIL YOU END")
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
-                    .tracking(0.8)
-            }
-            .foregroundStyle(TunnelTheme.inkTertiary)
-        }
-    }
-
-    // MARK: - 04 Native Screen Time Shield
-    private var systemShieldSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+            // WINDOW
             HStack {
-                HStack(spacing: 7) {
-                    Circle()
-                        .fill(shieldManager.shieldedCount > 0 ? TunnelTheme.aligned : TunnelTheme.inkTertiary.opacity(0.45))
-                        .frame(width: 6, height: 6)
-
-                    Text("SYSTEM SHIELD")
-                        .font(TunnelTypography.telemetryMeta)
-                        .tracking(1.0)
-                        .foregroundStyle(TunnelTheme.inkTertiary)
-                }
+                Text("WINDOW")
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .tracking(0.9)
+                    .foregroundStyle(TunnelTheme.inkTertiary)
 
                 Spacer()
 
-                Text(shieldManager.shieldedCount > 0 ? "\(shieldManager.shieldedCount) APPS LOCKED" : "NOT ARMED")
-                    .font(TunnelTypography.telemetryMeta)
-                    .monospacedDigit()
-                    .foregroundStyle(shieldManager.shieldedCount > 0 ? TunnelTheme.aligned : TunnelTheme.inkTertiary)
-            }
-
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Lock native social apps")
-                        .font(TunnelTypography.bodyMedium)
-                        .foregroundStyle(TunnelTheme.inkPrimary)
-                    Text("Redirects YouTube & Instagram to Tunnel Mode.")
-                        .font(.caption)
-                        .foregroundStyle(TunnelTheme.inkSecondary)
-                }
-
-                Spacer(minLength: 8)
-
-                Button {
-                    Task {
-                        await shieldManager.requestAuthorizationAndPresentPicker()
+                HStack(spacing: 4) {
+                    ForEach(TunnelDurationPreset.allCases) { preset in
+                        let selected = viewModel.durationPreset == preset
+                        Button {
+                            viewModel.durationPreset = preset
+                        } label: {
+                            Text(preset.label)
+                                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(selected ? TunnelTheme.inkPrimary : TunnelTheme.inkSecondary)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(selected ? TunnelTheme.surface : Color.clear)
+                                .clipShape(Capsule())
+                                .overlay(
+                                    Capsule()
+                                        .stroke(selected ? TunnelTheme.signal : Color.clear, lineWidth: 1.2)
+                                )
+                        }
+                        .buttonStyle(.plain)
                     }
-                } label: {
-                    Text(shieldManager.shieldedCount > 0 ? "Edit" : "Shield Apps")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(TunnelTheme.inkPrimary)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(TunnelTheme.surface)
-                        .clipShape(Capsule())
-                        .overlay(
-                            Capsule()
-                                .stroke(TunnelTheme.hairline, lineWidth: TunnelTheme.hairlineWidth)
-                        )
                 }
-                .buttonStyle(.plain)
+                .padding(4)
+                .background(TunnelTheme.surfaceRecessed)
+                .clipShape(Capsule())
             }
-            .padding(14)
-            .tunnelHairlineCard()
-
-            if let note = shieldManager.statusNote {
-                Text(note)
-                    .font(.caption2)
-                    .foregroundStyle(TunnelTheme.inkSecondary)
-            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
         }
+        .tunnelHairlineCard(cornerRadius: 18, background: TunnelTheme.surface)
     }
 
-    // MARK: - Recent Sessions (Stitch Layout)
-    private var recentSessionsSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("RECENT SESSIONS")
-                .font(TunnelTypography.telemetryMeta)
-                .tracking(1.0)
-                .foregroundStyle(TunnelTheme.inkTertiary)
+    // MARK: - Primary Launch CTA
+    private var primaryLaunchButton: some View {
+        Button {
+            triggerSessionStart()
+        } label: {
+            HStack(spacing: 8) {
+                Text("Open \(shortPlatformLabel(viewModel.selectedPlatform))")
+                    .font(.subheadline.weight(.semibold))
+                Image(systemName: "arrow.right")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
+            .background(viewModel.canStartSession ? TunnelTheme.signal : TunnelTheme.inkTertiary.opacity(0.35))
+            .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(!viewModel.canStartSession)
+    }
 
+    // MARK: - Collapsible Recent Sessions
+    @ViewBuilder
+    private var recentSessionsCard: some View {
+        if !sessions.isEmpty {
             VStack(spacing: 0) {
-                ForEach(Array(sessions.prefix(4).enumerated()), id: \.element.id) { index, session in
-                    HStack(spacing: 12) {
-                        Text(session.declaredIntent)
-                            .font(TunnelTypography.bodyMedium)
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        isRecentExpanded.toggle()
+                    }
+                } label: {
+                    HStack {
+                        Text("Recent Sessions")
+                            .font(.subheadline.weight(.medium))
                             .foregroundStyle(TunnelTheme.inkPrimary)
-                            .lineLimit(1)
 
                         Spacer()
 
-                        Text("\(session.plannedDurationSeconds / 60)m  •  \(session.driftWarningsCount) CUT")
-                            .font(TunnelTypography.telemetryMeta)
+                        Text("\(sessions.count)")
+                            .font(.system(size: 12, weight: .medium, design: .monospaced))
                             .monospacedDigit()
+                            .foregroundStyle(TunnelTheme.inkTertiary)
+
+                        Image(systemName: isRecentExpanded ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(TunnelTheme.inkTertiary)
                     }
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 13)
+                    .padding(.vertical, 15)
+                }
+                .buttonStyle(.plain)
 
-                    if index < min(3, sessions.count - 1) {
-                        Divider()
-                            .overlay(TunnelTheme.hairline)
-                            .padding(.leading, 16)
+                if isRecentExpanded {
+                    Divider()
+                        .overlay(TunnelTheme.hairline)
+
+                    ForEach(Array(sessions.prefix(4).enumerated()), id: \.element.id) { index, session in
+                        HStack(spacing: 12) {
+                            Text(session.declaredIntent)
+                                .font(TunnelTypography.bodyMedium)
+                                .foregroundStyle(TunnelTheme.inkPrimary)
+                                .lineLimit(1)
+
+                            Spacer()
+
+                            Text("\(session.plannedDurationSeconds / 60)m • \(session.driftWarningsCount) CUT")
+                                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(TunnelTheme.inkTertiary)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+
+                        if index < min(3, sessions.count - 1) {
+                            Divider()
+                                .overlay(TunnelTheme.hairline)
+                                .padding(.leading, 16)
+                        }
                     }
                 }
             }
-            .tunnelHairlineCard()
+            .tunnelHairlineCard(cornerRadius: 16, background: TunnelTheme.surface)
         }
+    }
+
+    private func shortPlatformLabel(_ platform: TunnelPlatform) -> String {
+        platform == .instagram ? "IG" : platform.displayName
     }
 
     private var intentExampleHint: String {
         switch viewModel.selectedPlatform {
-        case .youtube: return "e.g. Learning Swift Concurrency actors"
-        case .instagram: return "e.g. Reply to client DM"
-        case .reddit: return "e.g. WKWebView cache solutions"
-        case .x: return "e.g. WWDC SwiftData threads"
+        case .youtube: return "Learning Swift Concurrency actors"
+        case .instagram: return "Reply to client DM"
+        case .reddit: return "WKWebView cache solutions"
+        case .x: return "WWDC SwiftData threads"
         }
     }
 
@@ -438,26 +326,5 @@ struct IntentLauncherView: View {
     private func processPendingHandoff() {
         guard let request = TunnelSharedState.consumeHandoff() else { return }
         viewModel.applyHandoff(request, in: modelContext)
-    }
-}
-
-private struct FamilyPickerSheetModifier: ViewModifier {
-    @ObservedObject var shieldManager: TunnelScreenTimeManager
-
-    func body(content: Content) -> some View {
-        #if canImport(FamilyControls)
-        content
-            .familyActivityPicker(
-                isPresented: $shieldManager.isPickerPresented,
-                selection: $shieldManager.activitySelection
-            )
-            .onChange(of: shieldManager.isPickerPresented) { _, isPresented in
-                if !isPresented {
-                    shieldManager.applyShieldSelection()
-                }
-            }
-        #else
-        content
-        #endif
     }
 }

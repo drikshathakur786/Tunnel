@@ -2,6 +2,7 @@ import SwiftUI
 import TunnelKit
 
 struct RootTabView: View {
+    @AppStorage("tunnel.hasCompletedOnboarding.v1") private var hasCompletedOnboarding = false
     @State private var selectedTab: TunnelTab = .focus
     @StateObject private var authViewModel = TunnelAuthViewModel()
 
@@ -19,45 +20,66 @@ struct RootTabView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            floatingGlassTabBar
-                .padding(.horizontal, 20)
-                .padding(.bottom, 6)
+            floatingCapsuleTabBar
+                .padding(.horizontal, 18)
+                .padding(.bottom, 8)
         }
         .background(TunnelTheme.canvas.ignoresSafeArea())
         .sheet(isPresented: $authViewModel.isAuthPresented) {
             AuthView(viewModel: authViewModel)
         }
-        .sheet(isPresented: $authViewModel.isProfilePresented) {
+        .fullScreenCover(isPresented: $authViewModel.isProfilePresented) {
             ProfileView(viewModel: authViewModel)
+        }
+        .fullScreenCover(isPresented: onboardingBinding) {
+            OnboardingFlowView {
+                hasCompletedOnboarding = true
+            }
         }
     }
 
-    private var floatingGlassTabBar: some View {
+    private var onboardingBinding: Binding<Bool> {
+        Binding(
+            get: { !hasCompletedOnboarding },
+            set: { shouldShow in
+                if !shouldShow {
+                    hasCompletedOnboarding = true
+                }
+            }
+        )
+    }
+
+    private var floatingCapsuleTabBar: some View {
         HStack(spacing: 4) {
             ForEach(TunnelTab.allCases) { tab in
                 let isSelected = selectedTab == tab
                 Button {
-                    withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
+                    withAnimation(.spring(response: 0.22, dampingFraction: 0.88)) {
                         selectedTab = tab
                     }
                 } label: {
-                    VStack(spacing: 3) {
+                    HStack(spacing: 6) {
                         Image(systemName: tab.systemImage)
-                            .font(.system(size: 15, weight: isSelected ? .semibold : .regular))
+                            .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
                         Text(tab.rawValue)
-                            .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
+                            .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
                     }
                     .foregroundStyle(isSelected ? TunnelTheme.canvas : TunnelTheme.inkSecondary)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
+                    .padding(.vertical, 11)
                     .background(isSelected ? TunnelTheme.inkPrimary : Color.clear)
                     .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(5)
-        .tunnelGlass(cornerRadius: 28)
+        .padding(4)
+        .background(TunnelTheme.surface)
+        .clipShape(Capsule())
+        .overlay(
+            Capsule()
+                .stroke(TunnelTheme.hairline, lineWidth: TunnelTheme.hairlineWidth)
+        )
     }
 }
 

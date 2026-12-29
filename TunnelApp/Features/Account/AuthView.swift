@@ -13,118 +13,109 @@ struct AuthView: View {
     }
 
     var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 22) {
-                topBar
-                titleBlock
-                modeSwitcher
-                formFields
-                feedbackBanner
+        VStack(alignment: .leading, spacing: 0) {
+            topBackRow
+                .padding(.horizontal, 20)
+                .padding(.top, 16)
+
+            Spacer(minLength: 24)
+
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 20) {
+                    titleBlock
+                    groupedCredentialsCard
+                    feedbackBanner
+                }
+                .padding(.horizontal, 20)
+            }
+
+            Spacer(minLength: 16)
+
+            VStack(spacing: 16) {
                 submitButton
-                footerStatus
+                modeSwitchFooter
             }
             .padding(.horizontal, 20)
-            .padding(.top, 18)
-            .padding(.bottom, 32)
+            .padding(.bottom, 26)
         }
         .background(TunnelTheme.canvas.ignoresSafeArea())
     }
 
-    // MARK: - Top Instrument Header
-    private var topBar: some View {
+    // MARK: - Top Back Chevron
+    private var topBackRow: some View {
         HStack {
-            HStack(spacing: 7) {
-                Image(systemName: "scope")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(TunnelTheme.signal)
-                Text("TNL / AUTH")
-                    .font(TunnelTypography.telemetryMeta)
-                    .tracking(1.0)
-                    .foregroundStyle(TunnelTheme.inkTertiary)
-            }
-
-            Spacer()
-
             Button {
                 dismiss()
             } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 12, weight: .semibold))
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(TunnelTheme.inkSecondary)
                     .frame(width: 32, height: 32)
-                    .tunnelHairlineCard(cornerRadius: 16, background: TunnelTheme.surface)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Close authentication")
+
+            Spacer()
+
+            Text(viewModel.isCloudConfigured ? "SUPABASE" : "KEYCHAIN")
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .tracking(0.8)
+                .foregroundStyle(TunnelTheme.inkTertiary)
         }
     }
 
     // MARK: - Title
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(viewModel.authMode == .signIn ? "Welcome back." : "Create operator ID.")
-                .font(TunnelTypography.displayTitle)
+            Text(viewModel.authMode == .signIn ? "Welcome back" : "Create account")
+                .font(.system(size: 30, weight: .bold))
                 .foregroundStyle(TunnelTheme.inkPrimary)
 
             Text(
                 viewModel.authMode == .signIn
-                    ? "Sign in to sync your focus sessions, notes, and strict accountability rules."
-                    : "Keep your study notes, patterns, and strict buddy key linked across installs."
+                    ? "Sign in to restore your study notes vault."
+                    : "Keep your study notes vault and focus patterns synced."
             )
             .font(TunnelTypography.body)
             .foregroundStyle(TunnelTheme.inkSecondary)
-            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    // MARK: - Mode Switcher
-    private var modeSwitcher: some View {
-        HStack(spacing: 6) {
-            ForEach(TunnelAuthScreenMode.allCases) { mode in
-                let selected = viewModel.authMode == mode
-                Button {
-                    withAnimation(.easeInOut(duration: 0.18)) {
-                        viewModel.switchMode(mode)
-                    }
-                } label: {
-                    Text(mode.rawValue.uppercased())
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                        .tracking(0.8)
-                        .foregroundStyle(selected ? TunnelTheme.canvas : TunnelTheme.inkSecondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 11)
-                        .background(selected ? TunnelTheme.inkPrimary : TunnelTheme.surface)
-                        .clipShape(Capsule())
-                        .overlay(
-                            Capsule()
-                                .stroke(selected ? Color.clear : TunnelTheme.hairline, lineWidth: TunnelTheme.hairlineWidth)
-                        )
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
-
-    // MARK: - Form Fields
-    private var formFields: some View {
-        VStack(alignment: .leading, spacing: 14) {
+    // MARK: - Unified Hairline Input Card
+    private var groupedCredentialsCard: some View {
+        VStack(spacing: 0) {
             if viewModel.authMode == .signUp {
-                indexedField(index: "01", label: "DISPLAY NAME", isFocused: focusedField == .name) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("NAME")
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .tracking(0.8)
+                        .foregroundStyle(TunnelTheme.inkTertiary)
+
                     TextField("Driksha Thakur", text: $viewModel.displayName)
+                        .font(TunnelTypography.body)
+                        .foregroundStyle(TunnelTheme.inkPrimary)
                         .textContentType(.name)
                         .autocorrectionDisabled()
                         .focused($focusedField, equals: .name)
                         .submitLabel(.next)
                         .onSubmit { focusedField = .email }
                 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+
+                Divider()
+                    .overlay(TunnelTheme.hairline)
             }
 
-            indexedField(
-                index: viewModel.authMode == .signUp ? "02" : "01",
-                label: "EMAIL ADDRESS",
-                isFocused: focusedField == .email
-            ) {
-                TextField("you@example.com", text: $viewModel.email)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("EMAIL")
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .tracking(0.8)
+                    .foregroundStyle(TunnelTheme.inkTertiary)
+
+                TextField("name@icloud.com", text: $viewModel.email)
+                    .font(TunnelTypography.body)
+                    .foregroundStyle(TunnelTheme.inkPrimary)
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -133,12 +124,32 @@ struct AuthView: View {
                     .submitLabel(.next)
                     .onSubmit { focusedField = .password }
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
 
-            indexedField(
-                index: viewModel.authMode == .signUp ? "03" : "02",
-                label: "PASSWORD",
-                isFocused: focusedField == .password
-            ) {
+            Divider()
+                .overlay(TunnelTheme.hairline)
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("PASSWORD")
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .tracking(0.8)
+                        .foregroundStyle(TunnelTheme.inkTertiary)
+
+                    Spacer()
+
+                    if viewModel.authMode == .signIn {
+                        Button("FORGOT?") {
+                            viewModel.infoMessage = "Reset password via your Supabase project dashboard or create a new local profile."
+                            viewModel.errorMessage = nil
+                        }
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(TunnelTheme.signal)
+                        .buttonStyle(.plain)
+                    }
+                }
+
                 HStack(spacing: 8) {
                     Group {
                         if showPassword {
@@ -147,6 +158,8 @@ struct AuthView: View {
                             SecureField("Minimum 6 characters", text: $viewModel.password)
                         }
                     }
+                    .font(TunnelTypography.body)
+                    .foregroundStyle(TunnelTheme.inkPrimary)
                     .textContentType(viewModel.authMode == .signIn ? .password : .newPassword)
                     .focused($focusedField, equals: .password)
                     .submitLabel(viewModel.authMode == .signUp ? .next : .go)
@@ -168,10 +181,22 @@ struct AuthView: View {
                     .buttonStyle(.plain)
                 }
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
 
             if viewModel.authMode == .signUp {
-                indexedField(index: "04", label: "CONFIRM PASSWORD", isFocused: focusedField == .confirmPassword) {
+                Divider()
+                    .overlay(TunnelTheme.hairline)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("CONFIRM PASSWORD")
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .tracking(0.8)
+                        .foregroundStyle(TunnelTheme.inkTertiary)
+
                     SecureField("Re-enter password", text: $viewModel.confirmPassword)
+                        .font(TunnelTypography.body)
+                        .foregroundStyle(TunnelTheme.inkPrimary)
                         .textContentType(.newPassword)
                         .focused($focusedField, equals: .confirmPassword)
                         .submitLabel(.go)
@@ -179,33 +204,11 @@ struct AuthView: View {
                             Task { await viewModel.submit() }
                         }
                 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
             }
         }
-    }
-
-    private func indexedField<Content: View>(
-        index: String,
-        label: String,
-        isFocused: Bool,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text("\(index)   \(label)")
-                .font(TunnelTypography.telemetryMeta)
-                .tracking(0.9)
-                .foregroundStyle(TunnelTheme.inkTertiary)
-
-            content()
-                .font(TunnelTypography.body)
-                .foregroundStyle(TunnelTheme.inkPrimary)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 13)
-                .tunnelHairlineCard(
-                    cornerRadius: 12,
-                    background: TunnelTheme.surface,
-                    borderColor: isFocused ? TunnelTheme.inkSecondary : TunnelTheme.hairline
-                )
-        }
+        .tunnelHairlineCard(cornerRadius: 16, background: TunnelTheme.surface)
     }
 
     // MARK: - Inline Feedback
@@ -223,7 +226,7 @@ struct AuthView: View {
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .tunnelHairlineCard(
-                cornerRadius: 10,
+                cornerRadius: 12,
                 background: TunnelTheme.signalTint,
                 borderColor: TunnelTheme.signal.opacity(0.4)
             )
@@ -239,7 +242,7 @@ struct AuthView: View {
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .tunnelHairlineCard(
-                cornerRadius: 10,
+                cornerRadius: 12,
                 background: TunnelTheme.alignedTint,
                 borderColor: TunnelTheme.aligned.opacity(0.4)
             )
@@ -252,45 +255,41 @@ struct AuthView: View {
             focusedField = nil
             Task { await viewModel.submit() }
         } label: {
-            HStack {
-                Text(viewModel.authMode == .signIn ? "Sign In" : "Create Account")
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
+            Group {
                 if viewModel.isSubmitting {
                     ProgressView()
                         .tint(.white)
                 } else {
-                    Image(systemName: "arrow.right")
+                    Text(viewModel.authMode == .signIn ? "Sign In" : "Create Account")
                         .font(.subheadline.weight(.semibold))
                 }
             }
             .foregroundStyle(.white)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 15)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
             .background(TunnelTheme.signal)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .clipShape(Capsule())
         }
         .buttonStyle(.plain)
         .disabled(viewModel.isSubmitting)
     }
 
-    // MARK: - Auth Mode Telemetry
-    private var footerStatus: some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(viewModel.isCloudConfigured ? TunnelTheme.aligned : TunnelTheme.inkTertiary)
-                .frame(width: 6, height: 6)
+    // MARK: - Footer Link
+    private var modeSwitchFooter: some View {
+        HStack(spacing: 6) {
+            Text(viewModel.authMode == .signIn ? "New to Tunnel?" : "Already have an account?")
+                .font(.caption)
+                .foregroundStyle(TunnelTheme.inkSecondary)
 
-            Text(
-                viewModel.isCloudConfigured
-                    ? "SUPABASE CLOUD AUTH  •  KEYCHAIN"
-                    : "LOCAL KEYCHAIN AUTH  •  OFFLINE READY"
-            )
-            .font(.system(size: 10, weight: .medium, design: .monospaced))
-            .tracking(0.7)
-            .foregroundStyle(TunnelTheme.inkTertiary)
+            Button(viewModel.authMode == .signIn ? "Create account" : "Sign in") {
+                withAnimation(.easeInOut(duration: 0.16)) {
+                    viewModel.switchMode(viewModel.authMode == .signIn ? .signUp : .signIn)
+                }
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(TunnelTheme.signal)
+            .buttonStyle(.plain)
         }
-        .frame(maxWidth: .infinity, alignment: .center)
-        .padding(.top, 4)
+        .frame(maxWidth: .infinity)
     }
 }
