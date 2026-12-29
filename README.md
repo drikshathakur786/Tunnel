@@ -1,30 +1,44 @@
-# Tunnel
+<div align="center">
+  <h1>Tunnel</h1>
+  <p><strong>Keep the signal. Cut the feed.</strong></p>
+  <p>An intent-gated iOS focus browser that strips algorithmic feeds without locking you out of useful content.</p>
+  <br />
+  <img src="./assets/tunnel-story.gif" alt="Before Tunnel vs After Tunnel — Keep the signal, cut the feed" width="100%" />
+</div>
 
-Keep the signal. Cut the feed.
+<br />
 
-Tunnel is a native iOS + AI focus browser built to stop algorithmic scrolling without locking you out of the things you actually need.
+## Why Tunnel Exists
 
-Instead of blocking YouTube, Instagram, Reddit, or X completely, Tunnel lets you open them only after stating a short **intent** (like watching a Swift lecture or replying to a DM) inside a feed-stripped view where Home feeds, Shorts, Reels, Explore, Comments, and Autoplay are removed.
+Screen-time blockers fail because they are **binary**: they lock all of YouTube or Instagram even when you genuinely need a lecture or an urgent message. Once you tap *"Ignore Limit"*, Home feeds, Shorts, Reels, and Autoplay hijack your attention.
 
-## Core Features
+**Tunnel solves this surgically:**
+1. **State an Intent first** (e.g. *"Swift Concurrency actors"* or *"Reply to client DM"*).
+2. **Browse without feeds** — YouTube Home/Shorts/Comments, Instagram Reels/Explore, Reddit Popular, and X For You timelines are stripped before render (`WKContentRuleList` + DOM mutation stripper).
+3. **Real-Time AI Drift Gate** — Evaluates page metadata against your declared intent (`<250 ms` on Groq `openai/gpt-oss-20b` + instant on-device fallback) and freezes playback if you drift off-topic.
+4. **Retain What You Learned** — Automatically extracts 3 crisp takeaways and 2 recall flashcards into your local Study Notes vault.
+5. **Strict Buddy Key & Apple System Integration** — Dynamic Island countdowns (`ActivityKit`), Siri & Shortcuts (`AppIntents`), Safari Web Extension, `Swift Charts` relapse heatmaps, Keychain Auth, and Supabase Realtime 6-digit friend unlock approvals.
 
-- **Intent-Gated Safe Browser (`WKWebView` + Content Rules):** Strips Home feeds, Shorts, Reels, Explore, comments, and autoplay across YouTube, Instagram, Reddit, and X.
-- **AI Intent Gate & Drift Freeze:** Structured JSON classifier checks page titles against your declared intent, pauses playback on off-topic entertainment, and guides you back to search.
-- **Study Notes Vault:** Automatically saves 3 crisp bullet takeaways and 2 recall flashcards into SwiftData after purposeful focus sessions.
-- **Native Apple Extensions:** Dynamic Island & Lock Screen countdowns (`ActivityKit` + `WidgetKit`), Siri & Shortcuts (`AppIntents`), Safari Web Extension, and FamilyControls Screen Time Shield templates.
-- **Strict Mode Buddy Key & Cloud Sync:** Keychain-backed Auth + pure-Swift Supabase PostgreSQL & Realtime client (`URLSession` + `URLSessionWebSocketTask`) for session sync and 6-digit friend unlock approvals, plus `Swift Charts` relapse window heatmaps.
+---
 
-## Stack
+## Tech Stack
 
-- **iOS:** Swift 6, SwiftUI, SwiftData, WebKit, Swift Charts, ActivityKit, WidgetKit, AppIntents, SafariServices, FamilyControls
-- **AI & Evals:** Groq / Gemini / OpenAI structured JSON classifier + fast on-device fallback + 100-case benchmark (`evals/`)
-- **Cloud & Auth:** Pure-Swift Supabase REST & Realtime client + iOS Keychain (`supabase/schema.sql`)
+| Layer | Technology |
+| --- | --- |
+| **App & UI** | Swift 6, SwiftUI, Liquid Glass (`iOS 26` + `iOS 18` material fallback), `Swift Charts` |
+| **Local Persistence** | `SwiftData`, iOS `Keychain` (`Security`), Shared `UserDefaults` |
+| **Browser Engine** | `WKWebView`, `WKContentRuleList`, SPA `MutationObserver` DOM stripper |
+| **AI & Evals** | Groq / Gemini / OpenAI structured JSON + 100-case precision/recall eval (`evals/`) |
+| **Apple Extensions** | `ActivityKit` & `WidgetKit`, `AppIntents`, `SafariServices`, `FamilyControls` / `ManagedSettings` |
+| **Cloud & Realtime** | Pure-Swift Supabase PostgreSQL REST + `URLSessionWebSocketTask` Realtime (`supabase/schema.sql`) |
 
-## Local Setup
+---
 
-1. Copy `Config/Secrets.example.xcconfig` to `Config/Secrets.xcconfig` and fill in `TUNNEL_LLM_API_KEY` (and optionally `TUNNEL_SUPABASE_URL` / `TUNNEL_SUPABASE_ANON_KEY`).
-2. Run `supabase/schema.sql` in your Supabase SQL Editor if enabling cloud sync and Buddy Key Realtime.
-3. Open `Tunnel.xcodeproj` in Xcode and run (`Cmd + R`) or execute tests (`Cmd + U`).
+## Quick Setup
+
+1. Copy `Config/Secrets.example.xcconfig` → `Config/Secrets.xcconfig` and add your `TUNNEL_LLM_API_KEY` (and optional `TUNNEL_SUPABASE_URL` / `TUNNEL_SUPABASE_ANON_KEY`).
+2. *(Optional)* Run `supabase/schema.sql` in Supabase SQL Editor for cloud session sync & Realtime Buddy Keys.
+3. Open `Tunnel.xcodeproj` in Xcode and press **Cmd + R** (run) or **Cmd + U** (tests).
 4. Run the 100-case intent classifier benchmark:
    ```bash
    python3 evals/run_intent_eval.py
