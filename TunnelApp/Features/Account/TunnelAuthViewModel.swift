@@ -103,11 +103,6 @@ final class TunnelAuthViewModel: ObservableObject {
         }
     }
 
-    func openProfile() {
-        clearFeedback()
-        isProfilePresented = true
-    }
-
     func switchMode(_ mode: TunnelAuthScreenMode) {
         authMode = mode
         clearFeedback()

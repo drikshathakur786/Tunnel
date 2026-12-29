@@ -32,7 +32,6 @@ public enum TunnelTheme {
     public static let alignedTint = dynamicColor(lightHex: 0xE6F6EE, darkHex: 0x0E291D)
 
     public static let cornerRadius: CGFloat = 14
-    public static let compactCornerRadius: CGFloat = 10
     public static let hairlineWidth: CGFloat = 0.75
 
     // MARK: - Dynamic Color Builders
@@ -68,12 +67,8 @@ public enum TunnelTheme {
 }
 
 public enum TunnelTypography {
-    public static let displayTitle = Font.system(size: 28, weight: .bold, design: .default)
-    public static let sectionHeader = Font.system(size: 12, weight: .semibold, design: .monospaced)
     public static let body = Font.system(size: 14, weight: .regular, design: .default)
     public static let bodyMedium = Font.system(size: 14, weight: .medium, design: .default)
-    public static let telemetryLarge = Font.system(size: 32, weight: .medium, design: .monospaced)
-    public static let telemetryTimer = Font.system(size: 15, weight: .semibold, design: .monospaced)
     public static let telemetryMeta = Font.system(size: 11, weight: .medium, design: .monospaced)
 }
 
